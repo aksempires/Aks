@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AKS EMPIRE — Private Admin Panel</title>
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="googlebot" content="noindex, nofollow, noarchive">
+  <link rel="icon" type="image/png" href="aks-empire-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #06080d;
+      --panel: #0f1420;
+      --card: #141a29;
+      --input: #090c14;
+      --gold: #d8b46a;
+      --gold-bright: #f2d998;
+      --gold-dim: rgba(216, 180, 106, 0.25);
+      --text: #f4f6fb;
+      --muted: #9aa5b7;
+      --border: rgba(255, 255, 255, 0.1);
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: "Plus Jakarta Sans", system-ui, Arial, sans-serif; line-height: 1.5; min-height: 100vh; }
+    button, input, select, textarea { font-family: inherit; }
+    a { color: inherit; text-decoration: none; }
+
+    .login-wrap {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
+      background: radial-gradient(circle at 50% 20%, rgba(26, 92, 151, 0.28), transparent 55%), var(--bg);
+    }
+    .login-card {
+      width: min(410px, 100%); background: linear-gradient(160deg, #131928, #0b0f18);
+      border: 1px solid var(--gold-dim); border-radius: 20px; padding: 30px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .login-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .login-brand img { width: 48px; height: 48px; object-fit: contain; border-radius: 50%; }
+    .login-brand h1 { font-size: 1.2rem; letter-spacing: 1.5px; }
+    .login-brand h1 span { color: var(--gold); }
+    .login-brand p { font-size: 0.72rem; color: var(--muted); letter-spacing: 1px; }
+
+    .mode-badge { display: inline-flex; align-items: center; gap: 7px; font-size: 0.72rem; font-weight: 700; padding: 6px 12px; border-radius: 999px; margin-bottom: 18px; background: rgba(216, 180, 106, 0.12); border: 1px solid var(--gold-dim); color: var(--gold-bright); }
+    .mode-badge.cloud { background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.35); color: #6ee7b7; }
+    .error-msg { color: var(--danger); font-size: 0.82rem; margin-top: 10px; min-height: 18px; }
+
+    .btn-google {
+      background: #ffffff; color: #111827; border: 1px solid rgba(255, 255, 255, 0.2);
+      display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      font-weight: 700; transition: transform .15s ease, opacity .15s ease;
+    }
+    .btn-google:hover { opacity: 0.94; transform: translateY(-1px); }
+    .login-divider {
+      display: flex; align-items: center; gap: 10px; margin: 16px 0;
+      color: var(--muted); font-size: 0.7rem; letter-spacing: 1px; font-weight: 700;
+    }
+    .login-divider::before, .login-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+
+    .admin-app { display: none; padding-bottom: 90px; }
+    .admin-app.active { display: block; }
+    .topbar { position: sticky; top: 0; z-index: 40; background: rgba(6, 8, 13, 0.94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); padding: 12px 16px; }
+    .topbar-inner { max-width: 1120px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .top-left { display: flex; align-items: center; gap: 10px; }
+    .top-left img { width: 36px; height: 36px; border-radius: 50%; object-fit: contain; }
+    .top-title { font-weight: 800; font-size: 0.95rem; letter-spacing: 1.2px; }
+    .top-title span { color: var(--gold); }
+    .top-status { font-size: 0.7rem; color: var(--muted); }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .tabs-bar { position: sticky; top: 61px; z-index: 30; background: #0a0e17; border-bottom: 1px solid var(--border); overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .tabs-inner { max-width: 1120px; margin: 0 auto; display: flex; gap: 6px; padding: 10px 16px; }
+    .tab-btn { background: transparent; border: 1px solid transparent; color: var(--muted); padding: 9px 14px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
+    .tab-btn.active { background: var(--gold); color: #090b10; border-color: var(--gold); }
+
+    .workspace { max-width: 1120px; margin: 22px auto 0; padding: 0 16px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 18px; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .card-head h2 { font-family: "Playfair Display", Georgia, serif; font-size: 1.3rem; color: var(--gold-bright); }
+    .card-head p { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .field label { font-size: 0.76rem; font-weight: 700; color: #d6dde8; }
+    .field input[type="text"], .field input[type="email"], .field input[type="password"], .field input[type="url"], .field select, .field textarea {
+      width: 100%; background: var(--input); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px; padding: 11px 13px; color: var(--text); font-size: 0.88rem; outline: none;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--gold); }
+    .toggle-row { display: inline-flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+    .toggle-row input { width: 18px; height: 18px; accent-color: var(--gold); }
+
+    .img-picker { display: flex; align-items: center; gap: 14px; background: #0b0f18; border: 1px solid var(--border); border-radius: 12px; padding: 12px; flex-wrap: wrap; }
+    .img-thumb { width: 74px; height: 74px; border-radius: 10px; background: #172133; border: 1px solid var(--gold-dim); display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; font-size: 0.72rem; color: var(--muted); }
+    .img-thumb img { width: 100%; height: 100%; object-fit: contain; }
+    .img-controls { flex: 1; min-width: 190px; display: flex; flex-direction: column; gap: 8px; }
+    .img-btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .item-list { display: flex; flex-direction: column; gap: 14px; }
+    .item-box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .item-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .item-bar strong { font-size: 0.94rem; color: var(--gold-bright); }
+    .item-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 16px; border-radius: 999px; border: 1px solid transparent; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+    .btn-gold { background: linear-gradient(135deg, var(--gold-bright), var(--gold)); color: #090b10; }
+    .btn-outline { background: transparent; border-color: var(--gold-dim); color: var(--gold-bright); }
+    .btn-soft { background: rgba(255, 255, 255, 0.06); border-color: var(--border); color: var(--text); }
+    .btn-danger { background: rgba(248, 113, 113, 0.12); border-color: rgba(248, 113, 113, 0.35); color: #fca5a5; }
+    .btn-sm { padding: 6px 11px; font-size: 0.74rem; }
+    .btn-full { width: 100%; padding: 13px 18px; font-size: 0.88rem; }
+
+    .info-banner { background: rgba(216, 180, 106, 0.08); border: 1px solid var(--gold-dim); border-radius: 12px; padding: 14px 16px; font-size: 0.82rem; color: #e5d4a8; margin-bottom: 18px; line-height: 1.6; }
+    .size-meter { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #0b0f18; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-size: 0.82rem; margin-bottom: 14px; }
+    .save-dock { position: fixed; bottom: 0; left: 0; width: 100%; z-index: 45; background: rgba(10, 14, 23, 0.96); border-top: 1px solid var(--gold-dim); padding: 10px 16px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+    .toast { position: fixed; top: 78px; right: 16px; z-index: 90; background: #10251c; border: 1px solid #34d399; color: #a7f3d0; padding: 12px 18px; border-radius: 12px; font-size: 0.84rem; font-weight: 700; display: none; }
+    .toast.show { display: block; }
+    .toast.err { background: #2c1215; border-color: #f87171; color: #fecaca; }
+
+    @media (max-width: 760px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } .tabs-bar { top: 60px; } }
+  </style>
+</head>
+<body>
+  <div class="toast" id="toast"></div>
+
+  <!-- PRIVATE LOGIN SCREEN -->
+  <section class="login-wrap" id="loginView">
+    <div class="login-card">
+      <div class="login-brand">
+        <img id="loginLogoImg" src="aks-empire-logo.png" alt="AKS Empire">
+        <div>
+          <h1>AKS <span>EMPIRE</span></h1>
+          <p>RESTRICTED OWNER ACCESS</p>
+        </div>
+      </div>
+
+      <div class="mode-badge" id="loginModeBadge">Checking Security Mode...</div>
+
+      <!-- Firebase Cloud Login -->
+      <div id="cloudLoginBox" style="display:none;">
+        <button class="btn btn-google btn-full" type="button" id="btnGoogleLogin">
+          <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+          </svg>
+          <span>Sign in with Google (Gmail)</span>
+        </button>
+
+        <div class="login-divider"><span>OR EMAIL &amp; PASSWORD</span></div>
+
+        <form id="cloudLoginForm">
+          <div class="field"><label for="cloudEmail">Admin Email</label><input type="email" id="cloudEmail" placeholder="empiresaks@gmail.com" required></div>
+          <div class="field"><label for="cloudPass">Password</label><input type="password" id="cloudPass" required></div>
+          <button class="btn btn-gold btn-full" type="submit">Sign In with Email</button>
+        </form>
+      </div>
+
+      <!-- Local Fallback Login -->
+      <form id="localLoginForm" style="display:none;">
+        <div class="field">
+          <label for="localPin">Admin Passcode</label>
+          <input type="password" id="localPin" inputmode="numeric" placeholder="Enter your private passcode" required>
+        </div>
+        <button class="btn btn-gold btn-full" type="submit">Unlock Dashboard</button>
+      </form>
+
+      <div class="error-msg" id="loginError"></div>
+    </div>
+  </section>
+
+  <!-- MAIN ADMIN DASHBOARD -->
+  <div class="admin-app" id="adminApp">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="top-left">
+          <img id="topLogoPreview" src="aks-empire-logo.png" alt="AKS Empire">
+          <div>
+            <div class="top-title">AKS <span>EMPIRE</span> ADMIN</div>
+            <div class="top-status" id="modeStatusText">Private Local Mode</div>
+          </div>
+        </div>
+        <div class="top-actions">
+          <a class="btn btn-outline btn-sm" href="index.html" target="_blank">View Website</a>
+          <button class="btn btn-soft btn-sm" type="button" id="btnLogout">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <nav class="tabs-bar" aria-label="Admin Sections">
+      <div class="tabs-inner">
+        <button class="tab-btn active" type="button" data-tab="general">Main &amp; Menu</button>
+        <button class="tab-btn" type="button" data-tab="about">About Us</button>
+        <button class="tab-btn" type="button" data-tab="team">Our Team</button>
+        <button class="tab-btn" type="button" data-tab="ventures">Ventures (+/-)</button>
+        <button class="tab-btn" type="button" data-tab="standard">Standard &amp; Vision</button>
+        <button class="tab-btn" type="button" data-tab="contact">WhatsApp &amp; Links</button>
+        <button class="tab-btn" type="button" data-tab="backup">Security &amp; Publish</button>
+      </div>
+    </nav>
+
+    <main class="workspace">
+      <div class="info-banner" id="modeInfoBanner"></div>
+
+      <!-- TAB 1 -->
+      <section class="tab-panel active" id="tab-general">
+        <div class="card">
+          <div class="card-head"><div><h2>Brand Identity &amp; Main Images</h2><p>Header logo, subtitle aur Hero ka bada main image yahan se change karein.</p></div></div>
+          <div class="grid-2">
+            <div class="field"><label for="brandName">Brand Name</label><input type="text" id="brandName"></div>
+            <div class="field"><label for="brandSub">Header Subtitle</label><input type="text" id="brandSub"></div>
+            <div class="field"><label for="headerCtaText">Header Button Text</label><input type="text" id="headerCtaText"></div>
+            <div class="field"><label for="headerCtaLink">Header Button Link</label><input type="text" id="headerCtaLink"></div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Header &amp; Footer Logo</label>
+              <div class="img-picker">
+                <div class="img-thumb"><img id="prevBrandLogo" alt="Logo"></div>
+                <div class="img-controls">
+                  <input type="text" id="brandLogoUrl" placeholder="aks-empire-logo.png or URL">
+                  <div class="img-btn-row"><label class="btn btn-outline btn-sm">Upload Photo<input type="file" accept="image/*" hidden data-upload-target="brandLogoUrl" data-preview-target="prevBrandLogo" data-max="360"></label></div>
+                </div>
+              </div>
+            </div>
+            <div class="field">
+              <label>Main Hero Image (Top Bada Logo / Photo)</label>
+              <div class="img-picker">
+                <div class="img-thumb"><img id="prevHeroImg" alt="Hero"></div>
+                <div class="img-controls">
+                  <input type="text" id="heroMainImageUrl" placeholder="aks-empire-logo.png or URL">
+                  <div class="img-btn-row"><label class="btn btn-outline btn-sm">Upload Main Image<input type="file" accept="image/*" hidden data-upload-target="heroMainImageUrl" data-preview-target="prevHeroImg" data-max="640"></label></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><div><h2>Hero Text &amp; Buttons</h2><p>Top headline, description aur dono buttons ke text/link update karein.</p></div></div>
+          <div class="field"><label for="heroKickerInput">Top Tagline (Gold Kicker)</label><input type="text" id="heroKickerInput"></div>
+          <div class="grid-3">
+            <div class="field"><label for="heroLine1">Headline Line 1</label><input type="text" id="heroLine1"></div>
+            <div class="field"><label for="heroLine2">Headline Line 2 (White)</label><input type="text" id="heroLine2"></div>
+            <div class="field"><label for="heroGoldWord">Headline Gold Word</label><input type="text" id="heroGoldWord"></div>
+          </div>
+          <div class="field"><label for="heroDescInput">Hero Description</label><textarea id="heroDescInput" rows="3"></textarea></div>
+          <div class="grid-2">
+            <div class="field"><label for="heroBtn1Text">Primary Button Text</label><input type="text" id="heroBtn1Text"></div>
+            <div class="field"><label for="heroBtn1Link">Primary Button Link</label><input type="text" id="heroBtn1Link"></div>
+            <div class="field"><label for="heroBtn2Text">Secondary Button Text</label><input type="text" id="heroBtn2Text"></div>
+            <div class="field"><label for="heroBtn2Link">Secondary Button Link</label><input type="text" id="heroBtn2Link"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div><h2>Navigation Menu Items</h2><p>Top menu me Our Team, About Us ya koi bhi naya menu link add/edit/hide karein.</p></div>
+            <button class="btn btn-gold btn-sm" type="button" id="btnAddMenu">+ Add Menu Link</button>
+          </div>
+          <div class="item-list" id="menuEditorList"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2 -->
+      <section class="tab-panel" id="tab-about">
+        <div class="card">
+          <div class="card-head">
+            <div><h2>About Us Section</h2><p>About Us ka title, description, highlights aur image set karein.</p></div>
+            <label class="toggle-row"><input type="checkbox" id="aboutEnabled"><span>Show Section</span></label>
+          </div>
+          <div class="grid-3">
+            <div class="field"><label for="aboutKickerIn">Section Kicker</label><input type="text" id="aboutKickerIn"></div>
+            <div class="field"><label for="aboutTitlePlainIn">Title (White)</label><input type="text" id="aboutTitlePlainIn"></div>
+            <div class="field"><label for="aboutTitleGoldIn">Title (Gold Italic)</label><input type="text" id="aboutTitleGoldIn"></div>
+          </div>
+          <div class="field"><label for="aboutDesc1In">About Description (Paragraph 1)</label><textarea id="aboutDesc1In" rows="3"></textarea></div>
+          <div class="field"><label for="aboutDesc2In">About Description (Paragraph 2)</label><textarea id="aboutDesc2In" rows="3"></textarea></div>
+          <div class="field">
+            <label>About Us Image</label>
+            <div class="img-picker">
+              <div class="img-thumb"><img id="prevAboutImg" alt="About"></div>
+              <div class="img-controls">
+                <input type="text" id="aboutImageUrl" placeholder="aks-empire-logo.png or URL">
+                <div class="img-btn-row"><label class="btn btn-outline btn-sm">Upload About Image<input type="file" accept="image/*" hidden data-upload-target="aboutImageUrl" data-preview-target="prevAboutImg" data-max="720"></label></div>
+              </div>
+            </div>
+          </div>
+          <div class="card-head" style="margin-top:20px;">
+            <div><h2>About Highlights</h2><p>Neeche dikhne wale key highlight boxes.</p></div>
+            <button class="btn btn-gold btn-sm" type="button" id="btnAddHighlight">+ Add Box</button>
+          </div>
+          <div class="item-list" id="highlightsEditorList"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3 -->
+      <section class="tab-panel" id="tab-team">
+        <div class="card">
+          <div class="card-head">
+            <div><h2>Our Team Section</h2><p>Team members add, edit ya remove karein — har member ka photo aur description set kar sakte hain.</p></div>
+            <label class="toggle-row"><input type="checkbox" id="teamEnabled"><span>Show Section</span></label>
+          </div>
+          <div class="grid-3">
+            <div class="field"><label for="teamKickerIn">Section Kicker</label><input type="text" id="teamKickerIn"></div>
+            <div class="field"><label for="teamTitlePlainIn">Title (White)</label><input type="text" id="teamTitlePlainIn"></div>
+            <div class="field"><label for="teamTitleGoldIn">Title (Gold Italic)</label><input type="text" id="teamTitleGoldIn"></div>
+          </div>
+          <div class="field"><label for="teamDescIn">Section Description</label><textarea id="teamDescIn" rows="2"></textarea></div>
+          <div class="card-head" style="margin-top:18px;">
+            <div><h2>Team Members</h2><p>Photo khali chhodne par gold initials badge dikhega.</p></div>
+            <button class="btn btn-gold btn-sm" type="button" id="btnAddMember">+ Add Team Member</button>
+          </div>
+          <div class="item-list" id="teamEditorList"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4 -->
+      <section class="tab-panel" id="tab-ventures">
+        <div class="card">
+          <div class="card-head"><div><h2>Ventures Section Heading</h2><p>Brand cards badhaane ya kam karne par ticker, filter aur footer links apne-aap update honge.</p></div></div>
+          <div class="grid-3">
+            <div class="field"><label for="ventKickerIn">Kicker</label><input type="text" id="ventKickerIn"></div>
+            <div class="field"><label for="ventTitlePlainIn">Title (White)</label><input type="text" id="ventTitlePlainIn"></div>
+            <div class="field"><label for="ventTitleGoldIn">Title (Gold Italic)</label><input type="text" id="ventTitleGoldIn"></div>
+          </div>
+          <div class="field"><label for="ventDescIn">Section Description</label><textarea id="ventDescIn" rows="2"></textarea></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div><h2>Manage Ventures (<span id="ventureCountBadge">0</span>)</h2><p>Naya venture jodein, logo upload karein, portal link badlein ya purana delete karein.</p></div>
+            <button class="btn btn-gold btn-sm" type="button" id="btnAddVenture">+ Add New Venture</button>
+          </div>
+          <div class="item-list" id="venturesEditorList"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5 -->
+      <section class="tab-panel" id="tab-standard">
+        <div class="card">
+          <div class="card-head"><div><h2>The AKS Standard (Bento Cards)</h2><p>Foundation, Headquarters aur Operating Ethos ka text edit karein.</p></div></div>
+          <div class="grid-3">
+            <div class="field"><label for="stdKickerIn">Kicker</label><input type="text" id="stdKickerIn"></div>
+            <div class="field"><label for="stdTitlePlainIn">Title (White)</label><input type="text" id="stdTitlePlainIn"></div>
+            <div class="field"><label for="stdTitleGoldIn">Title (Gold Italic)</label><input type="text" id="stdTitleGoldIn"></div>
+          </div>
+          <div class="field"><label for="stdDescIn">Section Intro</label><textarea id="stdDescIn" rows="2"></textarea></div>
+          <div class="field"><label for="stdFoundTitleIn">Foundation Heading</label><input type="text" id="stdFoundTitleIn"></div>
+          <div class="field"><label for="stdFoundCopyIn">Foundation Description</label><textarea id="stdFoundCopyIn" rows="3"></textarea></div>
+          <div class="grid-2">
+            <div class="field"><label for="stdHqCityIn">HQ City (Gold Card)</label><input type="text" id="stdHqCityIn"></div>
+            <div class="field"><label for="stdHqCopyIn">HQ Description</label><input type="text" id="stdHqCopyIn"></div>
+            <div class="field"><label for="stdEthosTitleIn">Operating Ethos Heading</label><input type="text" id="stdEthosTitleIn"></div>
+            <div class="field"><label for="stdEthosCopyIn">Operating Ethos Copy</label><input type="text" id="stdEthosCopyIn"></div>
+            <div class="field"><label for="stdIdTitleIn">Unified Identity Title</label><input type="text" id="stdIdTitleIn"></div>
+            <div class="field"><label for="stdIdCopyIn">Unified Identity Copy</label><input type="text" id="stdIdCopyIn"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><div><h2>The Empire Mindset (Vision)</h2><p>Vision heading, seal image aur 3 bullet pillars update karein.</p></div></div>
+          <div class="grid-3">
+            <div class="field"><label for="visKickerIn">Kicker</label><input type="text" id="visKickerIn"></div>
+            <div class="field"><label for="visTitlePlainIn">Title (White)</label><input type="text" id="visTitlePlainIn"></div>
+            <div class="field"><label for="visTitleGoldIn">Title (Gold Italic)</label><input type="text" id="visTitleGoldIn"></div>
+          </div>
+          <div class="field"><label for="visDescIn">Vision Description</label><textarea id="visDescIn" rows="3"></textarea></div>
+          <div class="field">
+            <label>Vision Seal Image</label>
+            <div class="img-picker">
+              <div class="img-thumb"><img id="prevVisionImg" alt="Vision"></div>
+              <div class="img-controls">
+                <input type="text" id="visionImageUrl" placeholder="aks-empire-logo.png or URL">
+                <div class="img-btn-row"><label class="btn btn-outline btn-sm">Upload Image<input type="file" accept="image/*" hidden data-upload-target="visionImageUrl" data-preview-target="prevVisionImg" data-max="480"></label></div>
+              </div>
+            </div>
+          </div>
+          <div class="field"><label for="visPillarsIn">Pillars (har line me ek point likhein)</label><textarea id="visPillarsIn" rows="3"></textarea></div>
+        </div>
+      </section>
+
+      <!-- TAB 6 -->
+      <section class="tab-panel" id="tab-contact">
+        <div class="card">
+          <div class="card-head"><div><h2>WhatsApp Number &amp; Corporate Desk</h2><p>Yahan number badalne se Instant WhatsApp Desk form aur call button dono update ho jayenge.</p></div></div>
+          <div class="grid-2">
+            <div class="field"><label for="ctWhatsapp">WhatsApp Number (91...)</label><input type="text" id="ctWhatsapp"></div>
+            <div class="field"><label for="ctPhone">Display Phone Number</label><input type="text" id="ctPhone"></div>
+            <div class="field"><label for="ctEmail">Official Email</label><input type="email" id="ctEmail"></div>
+            <div class="field"><label for="ctOffice">Base Office Address</label><input type="text" id="ctOffice"></div>
+            <div class="field"><label for="ctTitlePlain">Contact Heading (White)</label><input type="text" id="ctTitlePlain"></div>
+            <div class="field"><label for="ctTitleGold">Contact Heading (Gold Italic)</label><input type="text" id="ctTitleGold"></div>
+          </div>
+          <div class="field"><label for="ctDesc">Contact Description</label><textarea id="ctDesc" rows="2"></textarea></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><div><h2>Social Media Links &amp; Footer</h2><p>Jo link khali chhodenge wo website footer par nahi dikhega.</p></div></div>
+          <div class="grid-2">
+            <div class="field"><label for="socIg">Instagram URL</label><input type="url" id="socIg"></div>
+            <div class="field"><label for="socFb">Facebook URL</label><input type="url" id="socFb"></div>
+            <div class="field"><label for="socYt">YouTube URL</label><input type="url" id="socYt"></div>
+            <div class="field"><label for="socLi">LinkedIn URL</label><input type="url" id="socLi"></div>
+          </div>
+          <div class="field"><label for="ftAbout">Footer Short Description</label><textarea id="ftAbout" rows="2"></textarea></div>
+          <div class="grid-2">
+            <div class="field"><label for="ftCopy">Footer Copyright Text</label><input type="text" id="ftCopy"></div>
+            <div class="field"><label for="ftLoc">Footer Location Line</label><input type="text" id="ftLoc"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 7 -->
+      <section class="tab-panel" id="tab-backup">
+        <div class="card">
+          <div class="card-head"><div><h2>Security Passcode, Publish &amp; Backup</h2><p>Apna private passcode update karein aur changes live publish karein.</p></div></div>
+          <div class="size-meter"><span>Total Content Size (Photos included):</span><strong id="dataSizeText">0 KB / 900 KB</strong></div>
+          <div class="img-btn-row" style="margin-bottom:18px;">
+            <button class="btn btn-gold" type="button" id="btnExportJson">Download site-data.json</button>
+            <label class="btn btn-outline">Import site-data.json<input type="file" accept=".json,application/json" hidden id="inputImportJson"></label>
+            <button class="btn btn-danger" type="button" id="btnResetDefaults">Reset to Default Data</button>
+          </div>
+          <div class="grid-2" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);">
+            <div class="field"><label for="newLocalPin">Set New Private Passcode (Min 4 digits)</label><input type="password" id="newLocalPin" inputmode="numeric" placeholder="Enter strong secret passcode"></div>
+            <div class="field" style="justify-content:flex-end;"><button class="btn btn-gold" type="button" id="btnUpdatePin">Save New Passcode</button></div>
+          </div>
+          <p style="font-size:0.8rem;color:var(--muted);line-height:1.65;margin-top:12px;">
+            <strong>Best Security Tip:</strong> Public website par admin link completely hidden hai — aap <code>/admin.html</code> bookmark karke open karein. Live cloud updates ke liye <code>firebase-config.js</code> me keys paste kar dein.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <div class="save-dock">
+      <button class="btn btn-gold" type="button" id="btnSaveAll">Save All Changes</button>
+      <button class="btn btn-outline" type="button" id="btnQuickExport">Export JSON</button>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js?v=9"></script>
+
+  <script>
+  (function () {
+    'use strict';
+
+    var STORAGE_KEY = 'aks_empire_cms_data_v1';
+    var PIN_KEY = 'aks_empire_admin_pin_v2';
+    var SESSION_KEY = 'aks_empire_admin_auth_v2';
+    var DEFAULT_ALLOWED_ADMINS = ['empiresaks@gmail.com', 'atulsingh.as4564@gmail.com'];
+
+    var DEFAULT_DATA = {
+      updatedAt: 0,
+      brand: {
+        name: 'AKS EMPIRE',
+        subtitle: 'ONE EMPIRE INFINITE SOLUTION',
+        logo: 'aks-empire-logo.png',
+        headerCtaText: 'Partner With Us',
+        headerCtaLink: '#connect'
+      },
+      menu: [
+        { label: 'Home', href: '#top', visible: true },
+        { label: 'About Us', href: '#about', visible: true },
+        { label: 'Our Ventures', href: '#brands', visible: true },
+        { label: 'Our Team', href: '#team', visible: true },
+        { label: 'The AKS Standard', href: '#standard', visible: true },
+        { label: 'Contact', href: '#connect', visible: true }
+      ],
+      hero: {
+        kicker: 'ONE VISION • MANY POSSIBILITIES',
+        titleLine1: 'INNOVATING',
+        titleLine2: 'YOUR',
+        titleGold: 'FUTURE.',
+        description: 'A growing parent group of brands across digital services, tech, finance, stays, travel, and home care—serving Govindgarh, Rewa, and clients across India.',
+        primaryBtnText: 'DISCOVER OUR BRANDS',
+        primaryBtnLink: '#brands',
+        secondaryBtnText: 'THE AKS STORY',
+        secondaryBtnLink: '#about',
+        mainImage: 'aks-empire-logo.png'
+      },
+      about: {
+        enabled: true,
+        kicker: 'ABOUT US',
+        titlePlain: 'Built With Ambition.',
+        titleGold: 'United by Vision.',
+        description1: 'AKS Empire is a multi-sector parent group headquartered in Govindgarh, Rewa (Madhya Pradesh). We unite our physical service hub Solvia (by AKS Enterprises) with online ventures across technology, finance, room rentals, travel, and home services.',
+        description2: 'Every brand under our umbrella is designed to remove friction from everyday life through transparent pricing, direct communication, and reliable execution—locally in Rewa and digitally across India.',
+        image: 'aks-empire-logo.png',
+        highlights: [
+          { title: 'One Roof', text: 'Connected multi-sector ecosystem' },
+          { title: 'Clear Rates', text: 'Zero hidden charges or guesswork' },
+          { title: 'Local + Pan-India', text: 'Rewa roots with nationwide digital reach' }
+        ]
+      },
+      venturesSection: {
+        kicker: 'OUR BRANDS',
+        titlePlain: 'One Empire',
+        titleGold: 'Infinite Solution.',
+        description: 'Explore the 6 ventures under the AKS Empire parent group—from our physical service center in Govindgarh, Rewa to online Pan-India tech and financial solutions.'
+      },
+      ventures: [
+        { name: 'SOLVIA', tag: 'DIGITAL • FINANCIAL • TRAVEL • ALL SERVICES', parent: 'By AKS ENTERPRISES (Main Shop)', category: 'all-services', description: 'Our main physical service center in Govindgarh, Rewa for MPOnline, CSC, digital documentation, AEPS banking, financial assistance, and travel bookings.', chips: ['Main Shop • Rewa', 'Digital & Finance', 'All Services'], link: 'https://aksempires.github.io/Solvia/', logo: 'solvia-logo.png', boxTheme: 'light' },
+        { name: 'KREON', tag: 'TECH • SMART TECH SOLUTIONS', parent: 'By AKS TECHNOLOGY (Online • Pan-India)', category: 'tech', description: 'Online website development, mobile apps, QR digital menus, and smart business automation built for local shops in Rewa and clients across India.', chips: ['Websites & Apps', 'All India Online'], link: 'https://aksempires.github.io/Kreon/', logo: 'kreon-logo.png', boxTheme: 'dark' },
+        { name: 'ARTHAM', tag: 'FINANCE • INSURANCE • INVESTMENT • LOAN', parent: 'By AKS FINANCIAL SERVICES (Online • Pan-India)', category: 'finance', description: 'Online advisory for life, health, and motor insurance, SIP & mutual fund planning, and personal or business loans across Rewa and All India.', chips: ['Insurance & Loans', 'All India Online'], link: 'https://aksempires.github.io/Artham/', logo: 'artham-logo.png', boxTheme: 'light' },
+        { name: 'ROOMZY', tag: 'ROOM RENT • PG SERVICES', parent: 'By AKS HOME CONNECT (Online)', category: 'room-pg', description: 'Online platform for verified PG accommodations, rental rooms, and family stays in Govindgarh and Rewa with transparent terms.', chips: ['Verified PGs', 'Room Rentals'], link: 'https://aksempires.github.io/Roomzy/', logo: 'roomzy-logo.png', boxTheme: 'light' },
+        { name: 'SAFAR', tag: 'TRAVEL • CAR RENTALS & TAXI', parent: 'By AKS LIFESTYLE & SERVICES (Online)', category: 'travel', description: 'Online cab booking for outstation trips, local hourly rentals, and intercity travel from Govindgarh and Rewa with transparent fares.', chips: ['Intercity Cabs', 'Outstation Taxi'], link: 'https://aksempires.github.io/Safar/', logo: 'safar-logo.png', boxTheme: 'light' },
+        { name: 'HOMECRAFT', tag: 'HOME SERVICES • INTERIORS • TILES • RAILINGS • PAINTING', parent: 'By AKS LIFESTYLE & SERVICES (Online)', category: 'home-services', description: 'Complete home improvement services in Govindgarh and Rewa covering interiors, tile work, steel & glass railings, and professional painting.', chips: ['Interiors & Tiles', 'Railings & Painting'], link: 'https://aksempires.github.io/Homecraft/', logo: 'homecraft-logo.png', boxTheme: 'light' }
+      ],
+      team: {
+        enabled: true,
+        kicker: 'OUR TEAM',
+        titlePlain: 'The People Behind',
+        titleGold: 'AKS Empire.',
+        description: 'Committed leadership and hands-on operators focused on building reliable, customer-first services across every vertical.',
+        members: [{ name: 'Atul Singh', role: 'FOUNDER & MANAGING DIRECTOR', bio: 'Guiding the multi-sector vision, digital operations, and service excellence across all AKS Empire ventures.', image: 'assets/atul.jpg', link: 'https://wa.me/919630115035', linkLabel: 'Connect' }]
+      },
+      standard: {
+        kicker: 'THE AKS STANDARD',
+        titlePlain: 'Grounded Locally.',
+        titleGold: 'Built for Scale.',
+        description: 'Instead of chasing hype, AKS Empire focuses on practical services people rely on every week — backed by clear accountability.',
+        foundationTitle: 'One accountable house behind your everyday essentials.',
+        foundationCopy: 'Finding a reliable cab, understanding an insurance policy, securing a safe room, or launching a business website should never feel complicated. AKS Empire brings these high-trust categories under one roof so customers always know who stands behind the promise.',
+        hqCity: 'Rewa, M.P.',
+        hqCopy: 'Headquartered in Govindgarh, District Rewa — serving local communities and online clients across India.',
+        ethosTitle: 'Built to Last',
+        ethosCopy: 'Every brand starts lean, solves a real customer bottleneck, and grows through repeat trust rather than empty noise.',
+        identityTitle: 'Innovating Your Future',
+        identityCopy: 'One governance standard connecting every existing and upcoming AKS venture.'
+      },
+      vision: {
+        kicker: 'THE EMPIRE MINDSET',
+        titlePlain: 'Think ahead.',
+        titleGold: 'Build what matters.',
+        description: 'Our ambition is to create useful services, strong brands, and meaningful impact. The journey is just beginning — and every venture is another step toward a smarter, more dependable future.',
+        image: 'aks-empire-logo.png',
+        pillars: ['Customer-first experiences', 'Innovation with purpose', 'Trust and quality in every detail']
+      },
+      contact: {
+        whatsapp: '917804872610',
+        phoneDisplay: '+91 78048 72610',
+        email: 'empiresaks@gmail.com',
+        office: 'Govindgarh, Rewa (M.P.)',
+        titlePlain: 'Ready to Work With',
+        titleGold: 'AKS Empire?',
+        description: 'Whether you need a service from one of our brands, want to attach a fleet vehicle, or wish to discuss a partnership — reach our desk directly.',
+        footerAbout: 'A multi-sector parent group uniting digital services, smart technology, finance, travel, stays, and home care.',
+        footerCopyright: 'AKS EMPIRE. All Rights Reserved.',
+        footerLocation: 'Govindgarh, Rewa • Madhya Pradesh',
+        socials: {
+          instagram: 'https://www.instagram.com/aks_empires/',
+          facebook: 'https://www.facebook.com/share/1Jx6AJEw26/',
+          youtube: '',
+          linkedin: ''
+        }
+      }
+    };
+
+    var CATEGORY_OPTIONS = [
+      { value: 'all-services', label: 'All Services (Digital, Financial & Travel)' },
+      { value: 'tech', label: 'Tech (Online • Pan-India)' },
+      { value: 'finance', label: 'Finance (Online • Pan-India)' },
+      { value: 'room-pg', label: 'Room Rent & PG' },
+      { value: 'travel', label: 'Travel (Car Rentals & Taxi)' },
+      { value: 'home-services', label: 'Home Services (Interiors, Tiles, Railings, Painting)' }
+    ];
+
+    var state = JSON.parse(JSON.stringify(DEFAULT_DATA));
+    var isCloudMode = false, db = null, auth = null, dashboardOpened = false;
+
+    function escHtml(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    function escAttr(s) { return escHtml(s).replace(/"/g, '&quot;'); }
+    function showToast(msg, isError) {
+      var t = document.getElementById('toast');
+      if (!t) return;
+      t.textContent = msg;
+      t.className = 'toast show' + (isError ? ' err' : '');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(function () { t.className = 'toast'; }, 3400);
+    }
+
+    function setPreviewSrc(imgEl, src) {
+      if (!imgEl) return;
+      imgEl.dataset.triedAlt = '';
+      imgEl.onerror = function () {
+        var cur = imgEl.getAttribute('src') || '';
+        if (!imgEl.dataset.triedAlt && !/^(data:|https?:)/i.test(cur)) {
+          imgEl.dataset.triedAlt = '1';
+          imgEl.src = cur.indexOf('assets/') === 0 ? cur.replace(/^assets\//, '') : ('assets/' + cur);
+        }
+      };
+      imgEl.src = src || 'aks-empire-logo.png';
+    }
+
+    function hasFirebaseConfig() {
+      var cfg = window.AKS_FIREBASE_CONFIG;
+      return !!(
+        cfg &&
+        cfg.apiKey &&
+        cfg.projectId &&
+        String(cfg.apiKey).indexOf('YOUR_') !== 0 &&
+        String(cfg.projectId).indexOf('YOUR_') !== 0 &&
+        typeof firebase !== 'undefined'
+      );
+    }
+
+    function isAllowedAdminEmail(email) {
+      if (!email) return false;
+      var combined = DEFAULT_ALLOWED_ADMINS.slice();
+      if (Array.isArray(window.AKS_ALLOWED_ADMINS)) {
+        window.AKS_ALLOWED_ADMINS.forEach(function (item) {
+          if (item && combined.indexOf(item) === -1) combined.push(item);
+        });
+      }
+      var target = String(email).trim().toLowerCase();
+      return combined.some(function (allowed) {
+        return String(allowed).trim().toLowerCase() === target;
+      });
+    }
+
+    function mergeWithDefaults(incoming) {
+      var base = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      if (!incoming || typeof incoming !== 'object') return base;
+      Object.keys(base).forEach(function (key) {
+        if (incoming[key] !== undefined) {
+          if (Array.isArray(base[key])) base[key] = Array.isArray(incoming[key]) ? incoming[key] : base[key];
+          else if (base[key] && typeof base[key] === 'object') {
+            base[key] = Object.assign({}, base[key], incoming[key]);
+            if (key === 'contact' && incoming.contact && incoming.contact.socials) {
+              base.contact.socials = Object.assign({}, DEFAULT_DATA.contact.socials, incoming.contact.socials);
+            }
+          } else base[key] = incoming[key];
+        }
+      });
+      return base;
+    }
+
+    function compressImageFile(file, maxSize, callback) {
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        var img = new Image();
+        img.onload = function () {
+          var w = img.width, h = img.height, limit = maxSize || 520;
+          if (w > limit || h > limit) {
+            if (w >= h) { h = Math.round(h * (limit / w)); w = limit; }
+            else { w = Math.round(w * (limit / h)); h = limit; }
+          }
+          var canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          var isPng = /png|webp/i.test(file.type);
+          var dataUrl = canvas.toDataURL('image/webp', 0.82);
+          if (dataUrl.indexOf('data:image/webp') !== 0) dataUrl = isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.82);
+          callback(dataUrl);
+        };
+        img.onerror = function () { showToast('Image read nahi ho paayi.', true); };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function updateSizeMeter() {
+      var kb = Math.round(new Blob([JSON.stringify(state)]).size / 1024);
+      var el = document.getElementById('dataSizeText');
+      if (el) {
+        el.textContent = kb + ' KB / 900 KB';
+        el.style.color = kb > 850 ? '#f87171' : (kb > 600 ? '#fbbf24' : '#34d399');
+      }
+      return kb;
+    }
+
+    function moveItem(arr, index, delta, renderFn) {
+      var target = index + delta;
+      if (target < 0 || target >= arr.length) return;
+      var tmp = arr[index]; arr[index] = arr[target]; arr[target] = tmp;
+      renderFn();
+    }
+
+    function buildCategoryOptionsHtml(currentVal) {
+      var val = String(currentVal || 'all-services').toLowerCase().trim();
+      var found = false;
+      var html = CATEGORY_OPTIONS.map(function (opt) {
+        if (opt.value === val) found = true;
+        return '<option value="' + escAttr(opt.value) + '"' + (opt.value === val ? ' selected' : '') + '>' + escHtml(opt.label) + '</option>';
+      }).join('');
+      if (!found && val) {
+        html += '<option value="' + escAttr(val) + '" selected>' + escHtml(val) + ' (Legacy)</option>';
+      }
+      return html;
+    }
+
+    function fillFormFields() {
+      var s = state;
+      document.getElementById('brandName').value = s.brand.name || '';
+      document.getElementById('brandSub').value = s.brand.subtitle || '';
+      document.getElementById('headerCtaText').value = s.brand.headerCtaText || '';
+      document.getElementById('headerCtaLink').value = s.brand.headerCtaLink || '';
+      document.getElementById('brandLogoUrl').value = s.brand.logo || '';
+      setPreviewSrc(document.getElementById('prevBrandLogo'), s.brand.logo || 'aks-empire-logo.png');
+      setPreviewSrc(document.getElementById('topLogoPreview'), s.brand.logo || 'aks-empire-logo.png');
+
+      document.getElementById('heroMainImageUrl').value = s.hero.mainImage || '';
+      setPreviewSrc(document.getElementById('prevHeroImg'), s.hero.mainImage || 'aks-empire-logo.png');
+      document.getElementById('heroKickerInput').value = s.hero.kicker || '';
+      document.getElementById('heroLine1').value = s.hero.titleLine1 || '';
+      document.getElementById('heroLine2').value = s.hero.titleLine2 || '';
+      document.getElementById('heroGoldWord').value = s.hero.titleGold || '';
+      document.getElementById('heroDescInput').value = s.hero.description || '';
+      document.getElementById('heroBtn1Text').value = s.hero.primaryBtnText || '';
+      document.getElementById('heroBtn1Link').value = s.hero.primaryBtnLink || '';
+      document.getElementById('heroBtn2Text').value = s.hero.secondaryBtnText || '';
+      document.getElementById('heroBtn2Link').value = s.hero.secondaryBtnLink || '';
+
+      document.getElementById('aboutEnabled').checked = s.about.enabled !== false;
+      document.getElementById('aboutKickerIn').value = s.about.kicker || '';
+      document.getElementById('aboutTitlePlainIn').value = s.about.titlePlain || '';
+      document.getElementById('aboutTitleGoldIn').value = s.about.titleGold || '';
+      document.getElementById('aboutDesc1In').value = s.about.description1 || '';
+      document.getElementById('aboutDesc2In').value = s.about.description2 || '';
+      document.getElementById('aboutImageUrl').value = s.about.image || '';
+      setPreviewSrc(document.getElementById('prevAboutImg'), s.about.image || 'aks-empire-logo.png');
+
+      document.getElementById('teamEnabled').checked = s.team.enabled !== false;
+      document.getElementById('teamKickerIn').value = s.team.kicker || '';
+      document.getElementById('teamTitlePlainIn').value = s.team.titlePlain || '';
+      document.getElementById('teamTitleGoldIn').value = s.team.titleGold || '';
+      document.getElementById('teamDescIn').value = s.team.description || '';
+
+      document.getElementById('ventKickerIn').value = s.venturesSection.kicker || '';
+      document.getElementById('ventTitlePlainIn').value = s.venturesSection.titlePlain || '';
+      document.getElementById('ventTitleGoldIn').value = s.venturesSection.titleGold || '';
+      document.getElementById('ventDescIn').value = s.venturesSection.description || '';
+
+      document.getElementById('stdKickerIn').value = s.standard.kicker || '';
+      document.getElementById('stdTitlePlainIn').value = s.standard.titlePlain || '';
+      document.getElementById('stdTitleGoldIn').value = s.standard.titleGold || '';
+      document.getElementById('stdDescIn').value = s.standard.description || '';
+      document.getElementById('stdFoundTitleIn').value = s.standard.foundationTitle || '';
+      document.getElementById('stdFoundCopyIn').value = s.standard.foundationCopy || '';
+      document.getElementById('stdHqCityIn').value = s.standard.hqCity || '';
+      document.getElementById('stdHqCopyIn').value = s.standard.hqCopy || '';
+      document.getElementById('stdEthosTitleIn').value = s.standard.ethosTitle || '';
+      document.getElementById('stdEthosCopyIn').value = s.standard.ethosCopy || '';
+      document.getElementById('stdIdTitleIn').value = s.standard.identityTitle || '';
+      document.getElementById('stdIdCopyIn').value = s.standard.identityCopy || '';
+
+      document.getElementById('visKickerIn').value = s.vision.kicker || '';
+      document.getElementById('visTitlePlainIn').value = s.vision.titlePlain || '';
+      document.getElementById('visTitleGoldIn').value = s.vision.titleGold || '';
+      document.getElementById('visDescIn').value = s.vision.description || '';
+      document.getElementById('visionImageUrl').value = s.vision.image || '';
+      setPreviewSrc(document.getElementById('prevVisionImg'), s.vision.image || 'aks-empire-logo.png');
+      document.getElementById('visPillarsIn').value = (s.vision.pillars || []).join('\n');
+
+      document.getElementById('ctWhatsapp').value = s.contact.whatsapp || '';
+      document.getElementById('ctPhone').value = s.contact.phoneDisplay || '';
+      document.getElementById('ctEmail').value = s.contact.email || '';
+      document.getElementById('ctOffice').value = s.contact.office || '';
+      document.getElementById('ctTitlePlain').value = s.contact.titlePlain || '';
+      document.getElementById('ctTitleGold').value = s.contact.titleGold || '';
+      document.getElementById('ctDesc').value = s.contact.description || '';
+      document.getElementById('socIg').value = (s.contact.socials && s.contact.socials.instagram) || '';
+      document.getElementById('socFb').value = (s.contact.socials && s.contact.socials.facebook) || '';
+      document.getElementById('socYt').value = (s.contact.socials && s.contact.socials.youtube) || '';
+      document.getElementById('socLi').value = (s.contact.socials && s.contact.socials.linkedin) || '';
+      document.getElementById('ftAbout').value = s.contact.footerAbout || '';
+      document.getElementById('ftCopy').value = s.contact.footerCopyright || '';
+      document.getElementById('ftLoc').value = s.contact.footerLocation || '';
+
+      renderMenuList(); renderHighlightsList(); renderTeamList(); renderVenturesList(); updateSizeMeter();
+    }
+
+    function readStaticFieldsToState() {
+      state.brand.name = document.getElementById('brandName').value.trim() || 'AKS EMPIRE';
+      state.brand.subtitle = document.getElementById('brandSub').value.trim();
+      state.brand.headerCtaText = document.getElementById('headerCtaText').value.trim();
+      state.brand.headerCtaLink = document.getElementById('headerCtaLink').value.trim() || '#connect';
+      state.brand.logo = document.getElementById('brandLogoUrl').value.trim() || 'aks-empire-logo.png';
+
+      state.hero.mainImage = document.getElementById('heroMainImageUrl').value.trim() || 'aks-empire-logo.png';
+      state.hero.kicker = document.getElementById('heroKickerInput').value.trim();
+      state.hero.titleLine1 = document.getElementById('heroLine1').value.trim();
+      state.hero.titleLine2 = document.getElementById('heroLine2').value.trim();
+      state.hero.titleGold = document.getElementById('heroGoldWord').value.trim();
+      state.hero.description = document.getElementById('heroDescInput').value.trim();
+      state.hero.primaryBtnText = document.getElementById('heroBtn1Text').value.trim();
+      state.hero.primaryBtnLink = document.getElementById('heroBtn1Link').value.trim() || '#brands';
+      state.hero.secondaryBtnText = document.getElementById('heroBtn2Text').value.trim();
+      state.hero.secondaryBtnLink = document.getElementById('heroBtn2Link').value.trim() || '#about';
+
+      state.about.enabled = document.getElementById('aboutEnabled').checked;
+      state.about.kicker = document.getElementById('aboutKickerIn').value.trim();
+      state.about.titlePlain = document.getElementById('aboutTitlePlainIn').value.trim();
+      state.about.titleGold = document.getElementById('aboutTitleGoldIn').value.trim();
+      state.about.description1 = document.getElementById('aboutDesc1In').value.trim();
+      state.about.description2 = document.getElementById('aboutDesc2In').value.trim();
+      state.about.image = document.getElementById('aboutImageUrl').value.trim() || 'aks-empire-logo.png';
+
+      state.team.enabled = document.getElementById('teamEnabled').checked;
+      state.team.kicker = document.getElementById('teamKickerIn').value.trim();
+      state.team.titlePlain = document.getElementById('teamTitlePlainIn').value.trim();
+      state.team.titleGold = document.getElementById('teamTitleGoldIn').value.trim();
+      state.team.description = document.getElementById('teamDescIn').value.trim();
+
+      state.venturesSection.kicker = document.getElementById('ventKickerIn').value.trim();
+      state.venturesSection.titlePlain = document.getElementById('ventTitlePlainIn').value.trim();
+      state.venturesSection.titleGold = document.getElementById('ventTitleGoldIn').value.trim();
+      state.venturesSection.description = document.getElementById('ventDescIn').value.trim();
+
+      state.standard.kicker = document.getElementById('stdKickerIn').value.trim();
+      state.standard.titlePlain = document.getElementById('stdTitlePlainIn').value.trim();
+      state.standard.titleGold = document.getElementById('stdTitleGoldIn').value.trim();
+      state.standard.description = document.getElementById('stdDescIn').value.trim();
+      state.standard.foundationTitle = document.getElementById('stdFoundTitleIn').value.trim();
+      state.standard.foundationCopy = document.getElementById('stdFoundCopyIn').value.trim();
+      state.standard.hqCity = document.getElementById('stdHqCityIn').value.trim();
+      state.standard.hqCopy = document.getElementById('stdHqCopyIn').value.trim();
+      state.standard.ethosTitle = document.getElementById('stdEthosTitleIn').value.trim();
+      state.standard.ethosCopy = document.getElementById('stdEthosCopyIn').value.trim();
+      state.standard.identityTitle = document.getElementById('stdIdTitleIn').value.trim();
+      state.standard.identityCopy = document.getElementById('stdIdCopyIn').value.trim();
+
+      state.vision.kicker = document.getElementById('visKickerIn').value.trim();
+      state.vision.titlePlain = document.getElementById('visTitlePlainIn').value.trim();
+      state.vision.titleGold = document.getElementById('visTitleGoldIn').value.trim();
+      state.vision.description = document.getElementById('visDescIn').value.trim();
+      state.vision.image = document.getElementById('visionImageUrl').value.trim() || 'aks-empire-logo.png';
+      state.vision.pillars = document.getElementById('visPillarsIn').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+
+      state.contact.whatsapp = document.getElementById('ctWhatsapp').value.replace(/\D/g, '');
+      state.contact.phoneDisplay = document.getElementById('ctPhone').value.trim();
+      state.contact.email = document.getElementById('ctEmail').value.trim();
+      state.contact.office = document.getElementById('ctOffice').value.trim();
+      state.contact.titlePlain = document.getElementById('ctTitlePlain').value.trim();
+      state.contact.titleGold = document.getElementById('ctTitleGold').value.trim();
+      state.contact.description = document.getElementById('ctDesc').value.trim();
+      state.contact.socials = {
+        instagram: document.getElementById('socIg').value.trim(),
+        facebook: document.getElementById('socFb').value.trim(),
+        youtube: document.getElementById('socYt').value.trim(),
+        linkedin: document.getElementById('socLi').value.trim()
+      };
+      state.contact.footerAbout = document.getElementById('ftAbout').value.trim();
+      state.contact.footerCopyright = document.getElementById('ftCopy').value.trim();
+      state.contact.footerLocation = document.getElementById('ftLoc').value.trim();
+      state.updatedAt = Date.now();
+    }
+
+    function renderMenuList() {
+      var list = document.getElementById('menuEditorList');
+      list.innerHTML = '';
+      state.menu.forEach(function (item, idx) {
+        var box = document.createElement('div');
+        box.className = 'item-box';
+        box.innerHTML =
+          '<div class="item-bar"><strong>Menu #' + (idx + 1) + '</strong>' +
+            '<div class="item-tools">' +
+              '<label class="toggle-row" style="margin-right:8px;"><input type="checkbox" ' + (item.visible !== false ? 'checked' : '') + ' data-m-vis="' + idx + '"><span>Show</span></label>' +
+              '<button class="btn btn-soft btn-sm" type="button" data-m-up="' + idx + '">Up</button>' +
+              '<button class="btn btn-soft btn-sm" type="button" data-m-dn="' + idx + '">Down</button>' +
+              '<button class="btn btn-danger btn-sm" type="button" data-m-del="' + idx + '">Remove</button>' +
+            '</div></div>' +
+          '<div class="grid-2">' +
+            '<div class="field"><label>Menu Label</label><input type="text" value="' + escAttr(item.label) + '" data-m-label="' + idx + '"></div>' +
+            '<div class="field"><label>Target Link (#about, #team, ya URL)</label><input type="text" value="' + escAttr(item.href) + '" data-m-href="' + idx + '"></div>' +
+          '</div>';
+        list.appendChild(box);
+      });
+      list.querySelectorAll('[data-m-label]').forEach(function (el) { el.addEventListener('input', function () { state.menu[+el.dataset.mLabel].label = el.value; }); });
+      list.querySelectorAll('[data-m-href]').forEach(function (el) { el.addEventListener('input', function () { state.menu[+el.dataset.mHref].href = el.value; }); });
+      list.querySelectorAll('[data-m-vis]').forEach(function (el) { el.addEventListener('change', function () { state.menu[+el.dataset.mVis].visible = el.checked; }); });
+      list.querySelectorAll('[data-m-up]').forEach(function (el) { el.addEventListener('click', function () { moveItem(state.menu, +el.dataset.mUp, -1, renderMenuList); }); });
+      list.querySelectorAll('[data-m-dn]').forEach(function (el) { el.addEventListener('click', function () { moveItem(state.menu, +el.dataset.mDn, 1, renderMenuList); }); });
+      list.querySelectorAll('[data-m-del]').forEach(function (el) { el.addEventListener('click', function () { state.menu.splice(+el.dataset.mDel, 1); renderMenuList(); }); });
+    }
+
+    function renderHighlightsList() {
+      var list = document.getElementById('highlightsEditorList');
+      list.innerHTML = '';
+      (state.about.highlights || []).forEach(function (item, idx) {
+        var box = document.createElement('div');
+        box.className = 'item-box';
+        box.innerHTML =
+          '<div class="item-bar"><strong>Highlight #' + (idx + 1) + '</strong><button class="btn btn-danger btn-sm" type="button" data-h-del="' + idx + '">Remove</button></div>' +
+          '<div class="grid-2">' +
+            '<div class="field"><label>Title</label><input type="text" value="' + escAttr(item.title) + '" data-h-title="' + idx + '"></div>' +
+            '<div class="field"><label>Short Line</label><input type="text" value="' + escAttr(item.text) + '" data-h-text="' + idx + '"></div>' +
+          '</div>';
+        list.appendChild(box);
+      });
+      list.querySelectorAll('[data-h-title]').forEach(function (el) { el.addEventListener('input', function () { state.about.highlights[+el.dataset.hTitle].title = el.value; }); });
+      list.querySelectorAll('[data-h-text]').forEach(function (el) { el.addEventListener('input', function () { state.about.highlights[+el.dataset.hText].text = el.value; }); });
+      list.querySelectorAll('[data-h-del]').forEach(function (el) { el.addEventListener('click', function () { state.about.highlights.splice(+el.dataset.hDel, 1); renderHighlightsList(); }); });
+    }
+
+    function renderTeamList() {
+      var list = document.getElementById('teamEditorList');
+      list.innerHTML = '';
+      (state.team.members || []).forEach(function (m, idx) {
+        var box = document.createElement('div');
+        box.className = 'item-box';
+        box.innerHTML =
+          '<div class="item-bar"><strong>' + escHtml(m.name || ('Team Member #' + (idx + 1))) + '</strong>' +
+            '<div class="item-tools">' +
+              '<button class="btn btn-soft btn-sm" type="button" data-t-up="' + idx + '">Up</button>' +
+              '<button class="btn btn-soft btn-sm" type="button" data-t-dn="' + idx + '">Down</button>' +
+              '<button class="btn btn-danger btn-sm" type="button" data-t-del="' + idx + '">Delete</button>' +
+            '</div></div>' +
+          '<div class="grid-2">' +
+            '<div class="field"><label>Member Name</label><input type="text" value="' + escAttr(m.name) + '" data-t-name="' + idx + '"></div>' +
+            '<div class="field"><label>Role / Designation</label><input type="text" value="' + escAttr(m.role) + '" data-t-role="' + idx + '"></div>' +
+          '</div>' +
+          '<div class="field"><label>Description / Bio</label><textarea rows="2" data-t-bio="' + idx + '">' + escHtml(m.bio || '') + '</textarea></div>' +
+          '<div class="grid-2">' +
+            '<div class="field"><label>Profile / Contact Link (Optional)</label><input type="text" value="' + escAttr(m.link) + '" placeholder="https://wa.me/..." data-t-link="' + idx + '"></div>' +
+            '<div class="field"><label>Link Label</label><input type="text" value="' + escAttr(m.linkLabel || 'Connect') + '" data-t-ll="' + idx + '"></div>' +
+          '</div>' +
+          '<div class="field"><label>Member Photo</label>' +
+            '<div class="img-picker">' +
+              '<div class="img-thumb" id="teamThumb_' + idx + '">' + (m.image ? '<img alt="Member">' : 'No Photo') + '</div>' +
+              '<div class="img-controls">' +
+                '<input type="text" value="' + escAttr(m.image) + '" placeholder="assets/atul.jpg ya niche Upload karein" data-t-img="' + idx + '">' +
+                '<div class="img-btn-row">' +
+                  '<label class="btn btn-outline btn-sm">Upload Photo<input type="file" accept="image/*" hidden data-t-file="' + idx + '"></label>' +
+                  '<button class="btn btn-soft btn-sm" type="button" data-t-clear="' + idx + '">Clear Photo</button>' +
+                '</div></div></div></div>';
+        list.appendChild(box);
+        if (m.image) {
+          var thImg = box.querySelector('#teamThumb_' + idx + ' img');
+          setPreviewSrc(thImg, m.image);
+        }
+      });
+      list.querySelectorAll('[data-t-name]').forEach(function (el) { el.addEventListener('input', function () { state.team.members[+el.dataset.tName].name = el.value; }); });
+      list.querySelectorAll('[data-t-role]').forEach(function (el) { el.addEventListener('input', function () { state.team.members[+el.dataset.tRole].role = el.value; }); });
+      list.querySelectorAll('[data-t-bio]').forEach(function (el) { el.addEventListener('input', function () { state.team.members[+el.dataset.tBio].bio = el.value; }); });
+      list.querySelectorAll('[data-t-link]').forEach(function (el) { el.addEventListener('input', function () { state.team.members[+el.dataset.tLink].link = el.value; }); });
+      list.querySelectorAll('[data-t-ll]').forEach(function (el) { el.addEventListener('input', function () { state.team.members[+el.dataset.tLl].linkLabel = el.value; }); });
+      list.querySelectorAll('[data-t-img]').forEach(function (el) {
+        el.addEventListener('input', function () {
+          var i = +el.dataset.tImg; state.team.members[i].image = el.value.trim();
+          var th = document.getElementById('teamThumb_' + i);
+          if (th) {
+            if (el.value.trim()) {
+              th.innerHTML = '<img alt="Member">';
+              setPreviewSrc(th.querySelector('img'), el.value.trim());
+            } else {
+              th.textContent = 'No Photo';
+            }
+          }
+          updateSizeMeter();
+        });
+      });
+      list.querySelectorAll('[data-t-file]').forEach(function (el) {
+        el.addEventListener('change', function () {
+          if (!el.files || !el.files[0]) return;
+          var i = +el.dataset.tFile;
+          compressImageFile(el.files[0], 420, function (dataUrl) { state.team.members[i].image = dataUrl; renderTeamList(); updateSizeMeter(); showToast('Member photo ready!'); });
+        });
+      });
+      list.querySelectorAll('[data-t-clear]').forEach(function (el) { el.addEventListener('click', function () { state.team.members[+el.dataset.tClear].image = ''; renderTeamList(); updateSizeMeter(); }); });
+      list.querySelectorAll('[data-t-up]').forEach(function (el) { el.addEventListener('click', function () { moveItem(state.team.members, +el.dataset.tUp, -1, renderTeamList); }); });
+      list.querySelectorAll('[data-t-dn]').forEach(function (el) { el.addEventListener('click', function () { moveItem(state.team.members, +el.dataset.tDn, 1, renderTeamList); }); });
+      list.querySelectorAll('[data-t-del]').forEach(function (el) { el.addEventListener('click', function () { if (confirm('Delete member?')) { state.team.members.splice(+el.dataset.tDel, 1); renderTeamList(); updateSizeMeter(); } }); });
+    }
+
+    function renderVenturesList() {
+      var list = document.getElementById('venturesEditorList');
+      var badge = document.getElementById('ventureCountBadge');
+      if (badge) badge.textContent = state.ventures.length;
+      list.innerHTML = '';
+      state.ventures.forEach(function (v, idx) {
+        var box = document.createElement('div');
+        box.className = 'item-box';
+        var chipsStr = Array.isArray(v.chips) ? v.chips.join(', ') : (v.chips || '');
+        box.innerHTML =
+          '<div class="item-bar"><strong>' + escHtml(v.name || ('Venture #' + (idx + 1))) + '</strong>' +
+            '<div class="item-tools">' +
+              '<button class="btn btn-soft btn-sm" type="button" data-v-up="' + idx + '">Up</button>' +
+              '<button class="btn btn-soft btn-sm" type="button" data-v-dn="' + idx + '">Down</button>' +
+              '<button class="btn btn-danger btn-sm" type="button" data-v-del="' + idx + '">Delete</button>' +
+            '</div></div>' +
+          '<div class="grid-3">' +
+            '<div class="field"><label>Venture Name</label><input type="text" value="' + escAttr(v.name) + '" data-v-name="' + idx + '"></div>' +
+            '<div class="field"><label>Tag (Gold Line)</label><input type="text" value="' + escAttr(v.tag) + '" data-v-tag="' + idx + '"></div>' +
+            '<div class="field"><label>Category Filter</label><select data-v-cat="' + idx + '">' + buildCategoryOptionsHtml(v.category) + '</select></div>' +
+          '</div>' +
+          '<div class="grid-2">' +
+            '<div class="field"><label>Parent Venture Line</label><input type="text" value="' + escAttr(v.parent) + '" data-v-parent="' + idx + '"></div>' +
+            '<div class="field"><label>Portal Website Link</label><input type="url" value="' + escAttr(v.link) + '" placeholder="https://aksempires.github.io/..." data-v-link="' + idx + '"></div>' +
+          '</div>' +
+          '<div class="field"><label>Description</label><textarea rows="2" data-v-desc="' + idx + '">' + escHtml(v.description || '') + '</textarea></div>' +
+          '<div class="grid-2">' +
+            '<div class="field"><label>Feature Chips (comma se alag karein)</label><input type="text" value="' + escAttr(chipsStr) + '" data-v-chips="' + idx + '"></div>' +
+            '<div class="field"><label>Logo Box Background</label><select data-v-theme="' + idx + '">' +
+              '<option value="light"' + (v.boxTheme !== 'dark' ? ' selected' : '') + '>Light Ivory (Dark text logos)</option>' +
+              '<option value="dark"' + (v.boxTheme === 'dark' ? ' selected' : '') + '>Dark Navy (Bright/Gold logos)</option>' +
+            '</select></div>' +
+          '</div>' +
+          '<div class="field"><label>Venture Logo Image</label>' +
+            '<div class="img-picker">' +
+              '<div class="img-thumb" id="ventThumb_' + idx + '">' + (v.logo ? '<img alt="Logo">' : 'Auto') + '</div>' +
+              '<div class="img-controls">' +
+                '<input type="text" value="' + escAttr(v.logo) + '" placeholder="brand-logo.png ya Upload karein" data-v-logo="' + idx + '">' +
+                '<div class="img-btn-row">' +
+                  '<label class="btn btn-outline btn-sm">Upload Logo<input type="file" accept="image/*" hidden data-v-file="' + idx + '"></label>' +
+                  '<button class="btn btn-soft btn-sm" type="button" data-v-clear="' + idx + '">Clear</button>' +
+                '</div></div></div></div>';
+        list.appendChild(box);
+        if (v.logo) {
+          var vImg = box.querySelector('#ventThumb_' + idx + ' img');
+          setPreviewSrc(vImg, v.logo);
+        }
+      });
+      list.querySelectorAll('[data-v-name]').forEach(function (el) { el.addEventListener('input', function () { state.ventures[+el.dataset.vName].name = el.value; }); });
+      list.querySelectorAll('[data-v-tag]').forEach(function (el) { el.addEventListener('input', function () { state.ventures[+el.dataset.vTag].tag = el.value; }); });
+      list.querySelectorAll('[data-v-cat]').forEach(function (el) { el.addEventListener('change', function () { state.ventures[+el.dataset.vCat].category = el.value; }); });
+      list.querySelectorAll('[data-v-parent]').forEach(function (el) { el.addEventListener('input', function () { state.ventures[+el.dataset.vParent].parent = el.value; }); });
+      list.querySelectorAll('[data-v-link]').forEach(function (el) { el.addEventListener('input', function () { state.ventures[+el.dataset.vLink].link = el.value.trim(); }); });
+      list.querySelectorAll('[data-v-desc]').forEach(function (el) { el.addEventListener('input', function () { state.ventures[+el.dataset.vDesc].description = el.value; }); });
+      list.querySelectorAll('[data-v-chips]').forEach(function (el) { el.addEventListener('input', function () { state.ventures[+el.dataset.vChips].chips = el.value.split(',').map(function (c) { return c.trim(); }).filter(Boolean); }); });
+      list.querySelectorAll('[data-v-theme]').forEach(function (el) { el.addEventListener('change', function () { state.ventures[+el.dataset.vTheme].boxTheme = el.value; }); });
+      list.querySelectorAll('[data-v-logo]').forEach(function (el) {
+        el.addEventListener('input', function () {
+          var i = +el.dataset.vLogo; state.ventures[i].logo = el.value.trim();
+          var th = document.getElementById('ventThumb_' + i);
+          if (th) {
+            if (el.value.trim()) {
+              th.innerHTML = '<img alt="Logo">';
+              setPreviewSrc(th.querySelector('img'), el.value.trim());
+            } else {
+              th.textContent = 'Auto';
+            }
+          }
+          updateSizeMeter();
+        });
+      });
+      list.querySelectorAll('[data-v-file]').forEach(function (el) {
+        el.addEventListener('change', function () {
+          if (!el.files || !el.files[0]) return;
+          var i = +el.dataset.vFile;
+          compressImageFile(el.files[0], 420, function (dataUrl) { state.ventures[i].logo = dataUrl; renderVenturesList(); updateSizeMeter(); showToast('Venture logo uploaded!'); });
+        });
+      });
+      list.querySelectorAll('[data-v-clear]').forEach(function (el) { el.addEventListener('click', function () { state.ventures[+el.dataset.vClear].logo = ''; renderVenturesList(); updateSizeMeter(); }); });
+      list.querySelectorAll('[data-v-up]').forEach(function (el) { el.addEventListener('click', function () { moveItem(state.ventures, +el.dataset.vUp, -1, renderVenturesList); }); });
+      list.querySelectorAll('[data-v-dn]').forEach(function (el) { el.addEventListener('click', function () { moveItem(state.ventures, +el.dataset.vDn, 1, renderVenturesList); }); });
+      list.querySelectorAll('[data-v-del]').forEach(function (el) { el.addEventListener('click', function () { if (confirm('Delete venture?')) { state.ventures.splice(+el.dataset.vDel, 1); renderVenturesList(); updateSizeMeter(); } }); });
+    }
+
+    document.querySelectorAll('[data-upload-target]').forEach(function (input) {
+      input.addEventListener('change', function () {
+        if (!input.files || !input.files[0]) return;
+        compressImageFile(input.files[0], parseInt(input.getAttribute('data-max'), 10) || 560, function (dataUrl) {
+          var field = document.getElementById(input.getAttribute('data-upload-target'));
+          var prev = document.getElementById(input.getAttribute('data-preview-target'));
+          if (field) field.value = dataUrl;
+          if (prev) prev.src = dataUrl;
+          readStaticFieldsToState(); updateSizeMeter(); showToast('Image ready! Save All Changes dabayein.');
+        });
+      });
+    });
+
+    [['brandLogoUrl', 'prevBrandLogo'], ['heroMainImageUrl', 'prevHeroImg'], ['aboutImageUrl', 'prevAboutImg'], ['visionImageUrl', 'prevVisionImg']].forEach(function (pair) {
+      var inp = document.getElementById(pair[0]), prev = document.getElementById(pair[1]);
+      if (inp && prev) inp.addEventListener('input', function () { if (inp.value.trim()) setPreviewSrc(prev, inp.value.trim()); });
+    });
+
+    document.getElementById('btnAddMenu').addEventListener('click', function () { state.menu.push({ label: 'New Page', href: '#connect', visible: true }); renderMenuList(); });
+    document.getElementById('btnAddHighlight').addEventListener('click', function () { state.about.highlights.push({ title: 'Key Strength', text: 'Short highlight' }); renderHighlightsList(); });
+    document.getElementById('btnAddMember').addEventListener('click', function () { state.team.members.push({ name: 'New Member', role: 'TEAM ROLE', bio: 'Short bio.', image: '', link: '', linkLabel: 'Connect' }); renderTeamList(); });
+    document.getElementById('btnAddVenture').addEventListener('click', function () { state.ventures.push({ name: 'NEW VENTURE', tag: 'NEW CATEGORY', parent: 'By AKS EMPIRE', category: 'all-services', description: 'Describe venture.', chips: ['Service 1', 'Service 2'], link: '', logo: '', boxTheme: 'light' }); renderVenturesList(); });
+
+    function saveAllChanges() {
+      readStaticFieldsToState();
+      var kb = updateSizeMeter();
+      var cleanState = JSON.parse(JSON.stringify(state));
+
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanState)); }
+      catch (e) { showToast('Storage full! Heavy photos kam karein.', true); return; }
+
+      if (isCloudMode && db) {
+        if (kb > 950) { showToast('Total size 950 KB limit cross ho gayi.', true); return; }
+        var user = auth && auth.currentUser;
+        if (!user || !isAllowedAdminEmail(user.email)) {
+          showToast('Unauthorized account! Authorized Gmail se login karein.', true);
+          return;
+        }
+        cleanState.updatedBy = user.email;
+        db.collection('siteContent').doc('main').set(cleanState)
+          .then(function () { showToast('Cloud par Live Save ho gaya! Website turant update ho gayi.'); })
+          .catch(function (err) { showToast('Cloud error: ' + err.message, true); });
+      } else {
+        showToast('Saved locally! Live karne ke liye Export JSON karein aur GitHub par site-data.json upload karein.');
+      }
+    }
+
+    function exportSiteJson() {
+      readStaticFieldsToState();
+      var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = 'site-data.json';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      showToast('site-data.json download ho gaya!');
+    }
+
+    document.getElementById('btnSaveAll').addEventListener('click', saveAllChanges);
+    document.getElementById('btnExportJson').addEventListener('click', exportSiteJson);
+    document.getElementById('btnQuickExport').addEventListener('click', exportSiteJson);
+
+    document.getElementById('inputImportJson').addEventListener('change', function (e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        try { state = mergeWithDefaults(JSON.parse(ev.target.result)); fillFormFields(); showToast('JSON import ho gaya! Ab Save All Changes dabayein.'); }
+        catch (err) { showToast('Invalid JSON file.', true); }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('btnResetDefaults').addEventListener('click', function () {
+      if (!confirm('Reset AKS Empire data to defaults?')) return;
+      state = JSON.parse(JSON.stringify(DEFAULT_DATA)); fillFormFields(); saveAllChanges();
+    });
+
+    document.getElementById('btnUpdatePin').addEventListener('click', function () {
+      var val = document.getElementById('newLocalPin').value.trim();
+      if (val.length < 4) { showToast('Min 4 digits passcode dalein.', true); return; }
+      localStorage.setItem(PIN_KEY, val);
+      document.getElementById('newLocalPin').value = '';
+      showToast('Private passcode updated!');
+    });
+
+    document.querySelectorAll('.tab-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active'); });
+        document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.remove('active'); });
+        btn.classList.add('active');
+        var panel = document.getElementById('tab-' + btn.getAttribute('data-tab'));
+        if (panel) panel.classList.add('active');
+      });
+    });
+
+    function fetchJsonIfNewer(currentUpdatedAt) {
+      if (typeof fetch !== 'function') return;
+      fetch('./site-data.json?t=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (j && (!currentUpdatedAt || (j.updatedAt || 0) >= currentUpdatedAt)) {
+            state = mergeWithDefaults(j);
+            fillFormFields();
+          }
+        })
+        .catch(function () {});
+    }
+
+    function openDashboard(userEmail) {
+      if (dashboardOpened) return;
+      dashboardOpened = true;
+      document.getElementById('loginView').style.display = 'none';
+      document.getElementById('adminApp').classList.add('active');
+      document.getElementById('modeStatusText').textContent = isCloudMode
+        ? ('Firebase Cloud Live • ' + (userEmail || 'Admin'))
+        : 'Private Local + JSON Mode';
+      document.getElementById('modeInfoBanner').innerHTML = isCloudMode
+        ? '<strong>Cloud Live Mode Active:</strong> Har <strong>Save All Changes</strong> par website turant sabhi visitors ke liye live update hogi — JSON upload ki zaroorat nahi.'
+        : '<strong>Private Local + JSON Mode:</strong> Edit karke <strong>Export JSON</strong> (<code>site-data.json</code>) GitHub par upload karein, ya live auto-update ke liye <code>firebase-config.js</code> mein apna Firebase config paste karein.';
+
+      var localUpdatedAt = 0;
+      var localRaw = localStorage.getItem(STORAGE_KEY);
+      if (localRaw) {
+        try {
+          var parsed = JSON.parse(localRaw);
+          state = mergeWithDefaults(parsed);
+          localUpdatedAt = parsed.updatedAt || 0;
+        } catch (e) {}
+      }
+      fillFormFields();
+
+      if (isCloudMode && db) {
+        db.collection('siteContent').doc('main').get().then(function (doc) {
+          if (doc.exists) {
+            state = mergeWithDefaults(doc.data());
+            fillFormFields();
+          } else {
+            fetchJsonIfNewer(localUpdatedAt);
+          }
+        }).catch(function () {
+          fetchJsonIfNewer(localUpdatedAt);
+        });
+      } else {
+        fetchJsonIfNewer(localUpdatedAt);
+      }
+    }
+
+    document.getElementById('btnLogout').addEventListener('click', function () {
+      sessionStorage.removeItem(SESSION_KEY);
+      if (isCloudMode && auth) auth.signOut().then(function () { location.reload(); });
+      else location.reload();
+    });
+
+    setPreviewSrc(document.getElementById('loginLogoImg'), 'aks-empire-logo.png');
+
+    var badge = document.getElementById('loginModeBadge');
+    var errEl = document.getElementById('loginError');
+
+    if (hasFirebaseConfig()) {
+      isCloudMode = true;
+      if (!firebase.apps.length) firebase.initializeApp(window.AKS_FIREBASE_CONFIG);
+      db = firebase.firestore();
+      auth = firebase.auth();
+      badge.textContent = 'Firebase Cloud Auth (Gmail)';
+      badge.classList.add('cloud');
+      document.getElementById('cloudLoginBox').style.display = 'block';
+
+      auth.getRedirectResult().catch(function (err) {
+        if (err && err.message) errEl.textContent = err.message;
+      });
+
+      auth.onAuthStateChanged(function (user) {
+        if (!user) return;
+        if (isAllowedAdminEmail(user.email)) {
+          openDashboard(user.email);
+        } else {
+          errEl.textContent = 'Yeh Gmail ID (' + user.email + ') authorized nahi hai.';
+          auth.signOut();
+        }
+      });
+
+      document.getElementById('btnGoogleLogin').addEventListener('click', function () {
+        errEl.textContent = '';
+        var provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        auth.signInWithPopup(provider).then(function (res) {
+          if (res.user && !isAllowedAdminEmail(res.user.email)) {
+            errEl.textContent = 'Yeh Gmail ID (' + res.user.email + ') authorized nahi hai.';
+            return auth.signOut();
+          }
+        }).catch(function (err) {
+          if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+            auth.signInWithRedirect(provider);
+          } else {
+            errEl.textContent = err && err.message ? err.message : 'Google Sign-In fail ho gaya.';
+          }
+        });
+      });
+
+      document.getElementById('cloudLoginForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        errEl.textContent = '';
+        var emailVal = document.getElementById('cloudEmail').value.trim();
+        var passVal = document.getElementById('cloudPass').value;
+        auth.signInWithEmailAndPassword(emailVal, passVal).catch(function (err) {
+          errEl.textContent = err && err.message ? err.message : 'Authentication failed.';
+        });
+      });
+    } else {
+      isCloudMode = false;
+      badge.textContent = 'Private Owner Mode';
+      document.getElementById('localLoginForm').style.display = 'block';
+      if (sessionStorage.getItem(SESSION_KEY) === '1') {
+        openDashboard();
+      } else {
+        document.getElementById('localLoginForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          errEl.textContent = '';
+          var savedPin = localStorage.getItem(PIN_KEY) || '4564';
+          if (document.getElementById('localPin').value.trim() === savedPin) {
+            sessionStorage.setItem(SESSION_KEY, '1');
+            openDashboard();
+          } else {
+            errEl.textContent = 'Incorrect passcode.';
+          }
+        });
+      }
+    }
+  })();
+  </script>
+</body>
+</html>
