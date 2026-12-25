@@ -1,6 +1,0 @@
-User-agent: *
-Allow: /
-Disallow: /admin.html
-Disallow: /firebase-config.js
-
-Sitemap: https://aksempires.github.io/Aks/sitemap.xml
