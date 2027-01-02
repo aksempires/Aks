@@ -1,0 +1,50 @@
+name: Check Empty & Junk Files
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-junk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect 0 KB, .bak, .tmp, .DS_Store & Thumbs.db
+        run: |
+          python3 - <<'EOF'
+          import os
+
+          JUNK_NAMES = {'.DS_Store', 'Thumbs.db', 'desktop.ini'}
+          JUNK_EXT = {'.bak', '.tmp', '.orig', '.swp', '.log'}
+          found = []
+
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in {'.git', 'node_modules', '.github'}]
+              for f in files:
+                  path = os.path.join(root, f)
+                  ext = os.path.splitext(f)[1].lower()
+                  if f in JUNK_NAMES or ext in JUNK_EXT:
+                      found.append(f"{path} (junk file)")
+                  elif os.path.getsize(path) == 0 and f not in {'.nojekyll', '.gitkeep'}:
+                      found.append(f"{path} (0 KB empty file)")
+
+          summary = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary:
+              with open(summary, 'a', encoding='utf-8') as s:
+                  s.write("### Empty & Junk File Guard\n")
+                  if found:
+                      for item in found:
+                          s.write(f"- `{item}`\n")
+                  else:
+                      s.write("Clean! No empty or system junk files found.\n")
+
+          for item in found:
+              print(f"::warning::{item}")
+          print(f"Junk check finished. Issues: {len(found)}")
+          EOF

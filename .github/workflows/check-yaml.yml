@@ -1,0 +1,52 @@
+name: Check YAML Syntax
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-yaml:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate all YAML files
+        run: |
+          python3 -c "import yaml" 2>/dev/null || pip install --quiet pyyaml
+          python3 - <<'EOF'
+          import os, sys, yaml
+
+          errors = []
+          checked = 0
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in {'.git', 'node_modules'}]
+              for f in files:
+                  if f.lower().endswith(('.yml', '.yaml')):
+                      path = os.path.join(root, f)
+                      checked += 1
+                      try:
+                          with open(path, 'r', encoding='utf-8') as fh:
+                              yaml.safe_load(fh)
+                      except Exception as e:
+                          errors.append(f"{path} -> {e}")
+
+          summary = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary:
+              with open(summary, 'a', encoding='utf-8') as s:
+                  s.write(f"### YAML Check Report\nChecked **{checked}** YAML files.\n\n")
+                  if errors:
+                      for e in errors:
+                          s.write(f"- `{e}`\n")
+                  else:
+                      s.write("All YAML workflow/config files are valid.\n")
+
+          if errors:
+              print("\n".join(errors))
+              sys.exit(1)
+          print(f"OK: {checked} YAML files valid.")
+          EOF

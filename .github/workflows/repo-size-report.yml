@@ -1,0 +1,44 @@
+name: Repo Size Summary
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  size-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate repository size summary
+        run: |
+          python3 - <<'EOF'
+          import os
+
+          files_list = []
+          total = 0
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in {'.git', 'node_modules'}]
+              for f in files:
+                  path = os.path.join(root, f)
+                  sz = os.path.getsize(path)
+                  total += sz
+                  files_list.append((sz, path))
+
+          files_list.sort(reverse=True)
+          summary = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary:
+              with open(summary, 'a', encoding='utf-8') as s:
+                  s.write("### Repository Size Report\n")
+                  s.write(f"- **Total Files:** {len(files_list)}\n")
+                  s.write(f"- **Total Size:** {total / (1024*1024):.2f} MB ({total / 1024:.1f} KB)\n\n")
+                  s.write("#### Top 10 Heaviest Files\n")
+                  s.write("| File | Size |\n|---|---:|\n")
+                  for sz, p in files_list[:10]:
+                      s.write(f"| `{p}` | {sz / 1024:.1f} KB |\n")
+          print(f"Total files: {len(files_list)}, Total size: {total/(1024*1024):.2f} MB")
+          EOF

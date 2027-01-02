@@ -1,0 +1,68 @@
+name: Check Case-Sensitive Paths
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-case:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect uppercase/lowercase path mismatches
+        run: |
+          python3 - <<'EOF'
+          import os, re, sys
+
+          real_files = set()
+          lower_map = {}
+
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in {'.git', 'node_modules', '.github'}]
+              for f in files:
+                  rel = os.path.normpath(os.path.join(root, f)).replace('\\', '/')
+                  if rel.startswith('./'):
+                      rel = rel[2:]
+                  real_files.add(rel)
+                  lower_map[rel.lower()] = rel
+
+          ref_re = re.compile(r'(?:href|src|url)\s*(?:=|\()\s*["\']?([^"\'\)\s]+)["\']?', re.I)
+          mismatches = []
+
+          for rel in list(real_files):
+              if not rel.lower().endswith(('.html', '.htm', '.css', '.js', '.json')):
+                  continue
+              base_dir = os.path.dirname(rel)
+              with open(rel, 'r', encoding='utf-8', errors='ignore') as fh:
+                  text = fh.read()
+              for ref in ref_re.findall(text):
+                  if ref.startswith(('http://', 'https://', '//', '#', 'data:', 'mailto:', 'tel:', 'javascript:', '${')):
+                      continue
+                  clean = ref.split('?')[0].split('#')[0]
+                  if not clean:
+                      continue
+                  candidate = clean.lstrip('/') if clean.startswith('/') else os.path.normpath(os.path.join(base_dir, clean)).replace('\\', '/')
+                  if candidate not in real_files and candidate.lower() in lower_map:
+                      mismatches.append(f"{rel} references `{candidate}` but actual file is `{lower_map[candidate.lower()]}`")
+
+          summary = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary:
+              with open(summary, 'a', encoding='utf-8') as s:
+                  s.write("### Case-Sensitivity Check\n")
+                  if mismatches:
+                      for m in mismatches:
+                          s.write(f"- {m}\n")
+                  else:
+                      s.write("No case-sensitivity mismatches found!\n")
+
+          if mismatches:
+              print("\n".join(mismatches))
+              sys.exit(1)
+          print("OK: All paths match exact case.")
+          EOF

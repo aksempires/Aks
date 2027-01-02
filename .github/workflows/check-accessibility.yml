@@ -1,0 +1,49 @@
+name: Check Accessibility (Alt & Labels)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-a11y:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Audit missing alt attributes & lang tag
+        run: |
+          python3 - <<'EOF'
+          import os, re
+
+          issues = []
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in {'.git', 'node_modules', '.github'}]
+              for f in files:
+                  if not f.lower().endswith(('.html', '.htm')):
+                      continue
+                  path = os.path.join(root, f)
+                  with open(path, 'r', encoding='utf-8', errors='ignore') as fh:
+                      html = fh.read()
+                  if not re.search(r'<html[^>]+lang\s*=', html, re.I):
+                      issues.append(f"{path} -> <html> missing lang attribute")
+                  for m in re.finditer(r'<img\b[^>]*>', html, re.I):
+                      tag = m.group(0)
+                      if not re.search(r'\balt\s*=', tag, re.I):
+                          issues.append(f"{path} -> <img> missing alt: {tag[:65]}")
+
+          summary = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary:
+              with open(summary, 'a', encoding='utf-8') as s:
+                  s.write(f"### Accessibility Audit\nFound **{len(issues)}** suggestion(s).\n\n")
+                  for item in issues[:40]:
+                      s.write(f"- `{item}`\n")
+
+          for item in issues[:20]:
+              print(f"::warning::{item}")
+          print(f"Accessibility check complete. Notes: {len(issues)}")
+          EOF

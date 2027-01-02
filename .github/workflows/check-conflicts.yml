@@ -1,0 +1,52 @@
+name: Check Merge Conflict Markers
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-conflicts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Scan for Git conflict markers
+        run: |
+          python3 - <<'EOF'
+          import os, re, sys
+
+          pat = re.compile(r'^(<{7}\s|={7}$|>{7}\s)')
+          hits = []
+
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in {'.git', 'node_modules', '.github'}]
+              for f in files:
+                  path = os.path.join(root, f)
+                  try:
+                      with open(path, 'r', encoding='utf-8') as fh:
+                          for ln, line in enumerate(fh, 1):
+                              if pat.match(line):
+                                  hits.append(f"{path}:{ln} -> Conflict marker found")
+                  except UnicodeDecodeError:
+                      continue
+
+          summary = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary:
+              with open(summary, 'a', encoding='utf-8') as s:
+                  s.write("### Merge Conflict Marker Guard\n")
+                  if hits:
+                      for h in hits:
+                          s.write(f"- `{h}`\n")
+                  else:
+                      s.write("Clean! No merge conflict markers found.\n")
+
+          if hits:
+              print("\n".join(hits))
+              sys.exit(1)
+          print("OK: No conflict markers.")
+          EOF

@@ -1,0 +1,46 @@
+name: Check Safe Filenames
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-filenames:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Scan for spaces or unsafe URL characters in filenames
+        run: |
+          python3 - <<'EOF'
+          import os, re
+
+          bad = []
+          unsafe_re = re.compile(r'[\s#?&%+*<>:"|]')
+
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in {'.git', 'node_modules', '.github'}]
+              for name in files + dirs:
+                  if unsafe_re.search(name):
+                      bad.append(os.path.join(root, name))
+
+          summary = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary:
+              with open(summary, 'a', encoding='utf-8') as s:
+                  s.write("### Safe Filename Guard\n")
+                  if bad:
+                      s.write("Avoid spaces or `# ? & %` in web filenames:\n")
+                      for b in bad:
+                          s.write(f"- `{b}`\n")
+                  else:
+                      s.write("All filenames are web-safe!\n")
+
+          for b in bad:
+              print(f"::warning::Unsafe filename for web URLs: {b}")
+          print(f"Filename scan done. Warnings: {len(bad)}")
+          EOF

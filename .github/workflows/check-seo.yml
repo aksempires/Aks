@@ -1,0 +1,59 @@
+name: Check SEO & Meta Tags
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-seo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Audit HTML SEO tags
+        run: |
+          python3 - <<'EOF'
+          import os, re
+
+          issues = []
+          checked = 0
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in {'.git', 'node_modules', '.github'}]
+              for f in files:
+                  if not f.lower().endswith(('.html', '.htm')):
+                      continue
+                  path = os.path.join(root, f)
+                  checked += 1
+                  with open(path, 'r', encoding='utf-8', errors='ignore') as fh:
+                      html = fh.read()
+                  missing = []
+                  if not re.search(r'<title[^>]*>.+?</title>', html, re.I | re.S):
+                      missing.append('<title>')
+                  if not re.search(r'<meta[^>]+name\s*=\s*["\']description["\']', html, re.I):
+                      missing.append('meta description')
+                  if not re.search(r'<meta[^>]+name\s*=\s*["\']viewport["\']', html, re.I):
+                      missing.append('meta viewport')
+                  if not re.search(r'<link[^>]+rel\s*=\s*["\'][^"\']*icon', html, re.I):
+                      missing.append('favicon')
+                  if missing:
+                      issues.append((path, ", ".join(missing)))
+
+          summary = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary:
+              with open(summary, 'a', encoding='utf-8') as s:
+                  s.write(f"### SEO & Meta Audit ({checked} pages)\n")
+                  if issues:
+                      for p, m in issues:
+                          s.write(f"- `{p}` missing: **{m}**\n")
+                  else:
+                      s.write("All pages have title, description, viewport, and favicon!\n")
+
+          for p, m in issues:
+              print(f"::warning file={p}::SEO missing: {m}")
+          print(f"SEO audit done across {checked} pages.")
+          EOF

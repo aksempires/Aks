@@ -1,0 +1,48 @@
+name: Check Large Files
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-file-size:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect heavy files (> 2 MB)
+        run: |
+          python3 - <<'EOF'
+          import os
+
+          WARN_MB = 2.0
+          heavy = []
+
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in {'.git', 'node_modules'}]
+              for f in files:
+                  path = os.path.join(root, f)
+                  size_mb = os.path.getsize(path) / (1024 * 1024)
+                  if size_mb >= WARN_MB:
+                      heavy.append((size_mb, path))
+
+          heavy.sort(reverse=True)
+          summary = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary:
+              with open(summary, 'a', encoding='utf-8') as s:
+                  s.write(f"### Large File Guard (Limit: {WARN_MB} MB)\n")
+                  if heavy:
+                      for sz, p in heavy:
+                          s.write(f"- `{p}` — **{sz:.2f} MB**\n")
+                  else:
+                      s.write("All files are under 2 MB. Great for fast loading!\n")
+
+          for sz, p in heavy:
+              print(f"::warning file={p}::Heavy file detected ({sz:.2f} MB)")
+          print(f"Scan complete. Heavy files found: {len(heavy)}")
+          EOF

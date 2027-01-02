@@ -1,0 +1,25 @@
+name: Clean and Unzip
+on:
+  push:
+    paths:
+      - '*.zip'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  clean_unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          find . -maxdepth 1 ! -name '.' ! -name '.git' ! -name '.github' ! -name '*.zip' -exec rm -rf {} +
+          for f in *.zip; do
+            [ -f "$f" ] || continue
+            unzip -o "$f"
+            rm -f "$f"
+          done
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "Clean root and extract V3.5.1" || exit 0
+          git push

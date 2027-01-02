@@ -1,0 +1,49 @@
+name: Find Duplicate Files
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-duplicates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Hash files to detect identical duplicates
+        run: |
+          python3 - <<'EOF'
+          import os, hashlib
+          from collections import defaultdict
+
+          hashes = defaultdict(list)
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in {'.git', 'node_modules', '.github'}]
+              for f in files:
+                  path = os.path.join(root, f)
+                  if os.path.getsize(path) == 0:
+                      continue
+                  h = hashlib.sha256()
+                  with open(path, 'rb') as fh:
+                      for chunk in iter(lambda: fh.read(8192), b''):
+                          h.update(chunk)
+                  hashes[h.hexdigest()].append(path)
+
+          dupes = [paths for paths in hashes.values() if len(paths) > 1]
+
+          summary = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary:
+              with open(summary, 'a', encoding='utf-8') as s:
+                  s.write(f"### Duplicate File Finder\nFound **{len(dupes)}** duplicate group(s).\n\n")
+                  for group in dupes[:30]:
+                      s.write("- " + " == ".join(f"`{p}`" for p in group) + "\n")
+
+          for group in dupes:
+              print(f"::warning::Duplicate files: {', '.join(group)}")
+          print(f"Duplicate scan done. Groups found: {len(dupes)}")
+          EOF

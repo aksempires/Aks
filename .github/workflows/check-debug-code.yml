@@ -1,0 +1,47 @@
+name: Check Leftover Debug Code
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-debug:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Scan JS & HTML for console.log, alert, debugger
+        run: |
+          python3 - <<'EOF'
+          import os, re
+
+          pat = re.compile(r'\b(console\.log|debugger)\b|\balert\s*\(')
+          hits = []
+
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in {'.git', 'node_modules', '.github'}]
+              for f in files:
+                  if not f.lower().endswith(('.js', '.html', '.htm')):
+                      continue
+                  path = os.path.join(root, f)
+                  with open(path, 'r', encoding='utf-8', errors='ignore') as fh:
+                      for ln, line in enumerate(fh, 1):
+                          if pat.search(line):
+                              hits.append(f"{path}:{ln} -> {line.strip()[:80]}")
+
+          summary = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary:
+              with open(summary, 'a', encoding='utf-8') as s:
+                  s.write(f"### Debug Code Checker\nFound **{len(hits)}** debug line(s).\n\n")
+                  for h in hits[:40]:
+                      s.write(f"- `{h}`\n")
+
+          for h in hits[:20]:
+              print(f"::warning::{h}")
+          print(f"Debug scan finished: {len(hits)} matches.")
+          EOF

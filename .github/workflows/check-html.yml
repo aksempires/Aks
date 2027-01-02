@@ -1,0 +1,112 @@
+name: Check HTML Structure
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-html:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate HTML files
+        run: |
+          python3 - <<'EOF'
+          import os, sys
+          from html.parser import HTMLParser
+
+          VOID_ELEMENTS = {
+              'area','base','br','col','embed','hr','img','input','link',
+              'meta','param','source','track','wbr'
+          }
+          RAW_ELEMENTS = {'script', 'style'}
+
+          class SimpleHTMLChecker(HTMLParser):
+              def __init__(self, filepath):
+                  super().__init__()
+                  self.filepath = filepath
+                  self.stack = []
+                  self.ids = {}
+                  self.errors = []
+                  self.in_raw = None
+
+              def handle_starttag(self, tag, attrs):
+                  tag = tag.lower()
+                  if self.in_raw:
+                      return
+                  for k, v in attrs:
+                      if k and k.lower() == 'id' and v:
+                          if v in self.ids:
+                              self.errors.append(f"Line {self.getpos()[0]}: Duplicate id='{v}' (first seen line {self.ids[v]})")
+                          else:
+                              self.ids[v] = self.getpos()[0]
+                  if tag in RAW_ELEMENTS:
+                      self.in_raw = tag
+                      self.stack.append((tag, self.getpos()[0]))
+                  elif tag not in VOID_ELEMENTS:
+                      self.stack.append((tag, self.getpos()[0]))
+
+              def handle_endtag(self, tag):
+                  tag = tag.lower()
+                  if self.in_raw:
+                      if tag == self.in_raw:
+                          self.in_raw = None
+                          if self.stack and self.stack[-1][0] == tag:
+                              self.stack.pop()
+                      return
+                  if tag in VOID_ELEMENTS:
+                      return
+                  if not self.stack:
+                      self.errors.append(f"Line {self.getpos()[0]}: Unexpected closing </{tag}>")
+                      return
+                  if self.stack[-1][0] == tag:
+                      self.stack.pop()
+                  else:
+                      tags_in_stack = [t for t, _ in self.stack]
+                      if tag in tags_in_stack:
+                          while self.stack and self.stack[-1][0] != tag:
+                              unclosed, ln = self.stack.pop()
+                              self.errors.append(f"Line {ln}: Unclosed <{unclosed}> before </{tag}>")
+                          if self.stack:
+                              self.stack.pop()
+                      else:
+                          self.errors.append(f"Line {self.getpos()[0]}: Mismatched closing </{tag}>")
+
+          all_errors = []
+          checked = 0
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in {'.git', 'node_modules', '.github'}]
+              for f in files:
+                  if f.lower().endswith(('.html', '.htm')):
+                      path = os.path.join(root, f)
+                      checked += 1
+                      checker = SimpleHTMLChecker(path)
+                      with open(path, 'r', encoding='utf-8', errors='ignore') as fh:
+                          checker.feed(fh.read())
+                      for tag, ln in checker.stack:
+                          checker.errors.append(f"Line {ln}: Unclosed <{tag}>")
+                      for err in checker.errors:
+                          all_errors.append(f"{path} -> {err}")
+
+          summary = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary:
+              with open(summary, 'a', encoding='utf-8') as s:
+                  s.write(f"### HTML Check Report\nChecked **{checked}** HTML files.\n\n")
+                  if all_errors:
+                      s.write(f"Found **{len(all_errors)}** issue(s):\n")
+                      for e in all_errors[:50]:
+                          s.write(f"- `{e}`\n")
+                  else:
+                      s.write("All HTML files passed structure & duplicate-ID checks.\n")
+
+          if all_errors:
+              print("\n".join(all_errors))
+              sys.exit(1)
+          print(f"OK: {checked} HTML files validated.")
+          EOF

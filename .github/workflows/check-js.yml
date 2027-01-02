@@ -1,0 +1,38 @@
+name: Check JS Syntax
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - '**.js'
+      - '**.mjs'
+  workflow_dispatch:
+
+concurrency:
+  group: check-js-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  syntax-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Verify all JS & MJS files
+        shell: bash
+        run: |
+          FAILED=0
+          while IFS= read -r -d '' file; do
+            if ! node --check "$file"; then
+              echo "Syntax error in: $file"
+              FAILED=1
+            fi
+          done < <(find . -type f \( -name "*.js" -o -name "*.mjs" \) -not -path "./.git/*" -not -path "./node_modules/*" -print0)
+          exit $FAILED
+

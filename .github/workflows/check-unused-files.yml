@@ -1,0 +1,58 @@
+name: Find Unused Assets
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unused-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect unreferenced images, CSS & JS
+        run: |
+          python3 - <<'EOF'
+          import os
+
+          ASSET_EXT = {'.png','.jpg','.jpeg','.webp','.gif','.svg','.ico','.css','.js'}
+          CODE_EXT = {'.html','.htm','.css','.js','.json','.xml','.webmanifest','.md'}
+          IGNORE_NAMES = {'sw.js', 'service-worker.js', 'favicon.ico', 'robots.txt', 'sitemap.xml'}
+
+          code_blob = []
+          assets = []
+
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in {'.git', 'node_modules', '.github'}]
+              for f in files:
+                  path = os.path.join(root, f)
+                  ext = os.path.splitext(f)[1].lower()
+                  if ext in CODE_EXT:
+                      with open(path, 'r', encoding='utf-8', errors='ignore') as fh:
+                          code_blob.append(fh.read())
+                  if ext in ASSET_EXT and f.lower() not in IGNORE_NAMES:
+                      assets.append((f, path))
+
+          full_text = "\n".join(code_blob)
+          unused = [p for name, p in assets if name not in full_text]
+
+          summary = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary:
+              with open(summary, 'a', encoding='utf-8') as s:
+                  s.write(f"### Unused Asset Finder\nScanned **{len(assets)}** assets.\n\n")
+                  if unused:
+                      s.write(f"Potentially unused (**{len(unused)}**):\n")
+                      for u in unused[:50]:
+                          s.write(f"- `{u}`\n")
+                  else:
+                      s.write("Every asset appears to be referenced!\n")
+
+          for u in unused:
+              print(f"::warning file={u}::Asset does not appear referenced in code")
+          print(f"Found {len(unused)} potentially unused assets.")
+          EOF

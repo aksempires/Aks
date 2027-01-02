@@ -1,0 +1,51 @@
+name: Check JSON Syntax
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-json:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate all JSON files
+        run: |
+          python3 - <<'EOF'
+          import os, json, sys
+
+          errors = []
+          checked = 0
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in {'.git', 'node_modules'}]
+              for f in files:
+                  if f.lower().endswith('.json'):
+                      path = os.path.join(root, f)
+                      checked += 1
+                      try:
+                          with open(path, 'r', encoding='utf-8') as fh:
+                              json.load(fh)
+                      except Exception as e:
+                          errors.append(f"{path} -> {e}")
+
+          summary = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary:
+              with open(summary, 'a', encoding='utf-8') as s:
+                  s.write(f"### JSON Check Report\nChecked **{checked}** JSON files.\n\n")
+                  if errors:
+                      for e in errors:
+                          s.write(f"- `{e}`\n")
+                  else:
+                      s.write("All JSON files are valid.\n")
+
+          if errors:
+              print("\n".join(errors))
+              sys.exit(1)
+          print(f"OK: {checked} JSON files valid.")
+          EOF
