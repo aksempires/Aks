@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="aks-empire-logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #06080d;
@@ -50,6 +50,7 @@
 
     .mode-badge { display: inline-flex; align-items: center; gap: 7px; font-size: 0.72rem; font-weight: 700; padding: 6px 12px; border-radius: 999px; margin-bottom: 18px; background: rgba(216, 180, 106, 0.12); border: 1px solid var(--gold-dim); color: var(--gold-bright); }
     .mode-badge.cloud { background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.35); color: #6ee7b7; }
+    .mode-badge.err { background: rgba(248, 113, 113, 0.14); border-color: rgba(248, 113, 113, 0.45); color: #fecaca; }
     .error-msg { color: var(--danger); font-size: 0.82rem; margin-top: 10px; min-height: 18px; }
 
     .btn-google {
@@ -113,6 +114,7 @@
     .item-tools { display: flex; gap: 6px; flex-wrap: wrap; }
 
     .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 16px; border-radius: 999px; border: 1px solid transparent; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; pointer-events: none; }
     .btn-gold { background: linear-gradient(135deg, var(--gold-bright), var(--gold)); color: #090b10; }
     .btn-outline { background: transparent; border-color: var(--gold-dim); color: var(--gold-bright); }
     .btn-soft { background: rgba(255, 255, 255, 0.06); border-color: var(--border); color: var(--text); }
@@ -127,7 +129,7 @@
     .toast.show { display: block; }
     .toast.err { background: #2c1215; border-color: #f87171; color: #fecaca; }
 
-    @media (max-width: 760px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } .tabs-bar { top: 60px; } }
+    @media (max-width: 760px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -167,14 +169,10 @@
         </form>
       </div>
 
-      <!-- Local Fallback Login -->
-      <form id="localLoginForm" style="display:none;">
-        <div class="field">
-          <label for="localPin">Admin Passcode</label>
-          <input type="password" id="localPin" inputmode="numeric" placeholder="Enter your private passcode" required>
-        </div>
-        <button class="btn btn-gold btn-full" type="submit">Unlock Dashboard</button>
-      </form>
+      <!-- Fail-Closed Auth Notice (Local Passcode Fallback Removed) -->
+      <div id="authLockedBox" style="display:none;margin-top:10px;padding:12px 14px;border-radius:12px;background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.35);font-size:0.82rem;color:#fecaca;line-height:1.55;">
+        Firebase Authentication load nahi ho paayi. Security ke liye dashboard locked hai. Internet connection, ad-blocker, aur <code>firebase-config.js</code> check karke page reload karein.
+      </div>
 
       <div class="error-msg" id="loginError"></div>
     </div>
@@ -182,23 +180,23 @@
 
   <!-- MAIN ADMIN DASHBOARD -->
   <div class="admin-app" id="adminApp">
-    <header class="topbar">
+    <header class="topbar" id="adminTopbar">
       <div class="topbar-inner">
         <div class="top-left">
           <img id="topLogoPreview" src="aks-empire-logo.png" alt="AKS Empire">
           <div>
             <div class="top-title">AKS <span>EMPIRE</span> ADMIN</div>
-            <div class="top-status" id="modeStatusText">Private Local Mode</div>
+            <div class="top-status" id="modeStatusText">Firebase Cloud Auth</div>
           </div>
         </div>
         <div class="top-actions">
-          <a class="btn btn-outline btn-sm" href="index.html" target="_blank">View Website</a>
+          <a class="btn btn-outline btn-sm" href="index.html" target="_blank" rel="noopener noreferrer">View Website</a>
           <button class="btn btn-soft btn-sm" type="button" id="btnLogout">Logout</button>
         </div>
       </div>
     </header>
 
-    <nav class="tabs-bar" aria-label="Admin Sections">
+    <nav class="tabs-bar" id="adminTabsBar" aria-label="Admin Sections">
       <div class="tabs-inner">
         <button class="tab-btn active" type="button" data-tab="general">Main &amp; Menu</button>
         <button class="tab-btn" type="button" data-tab="about">About Us</button>
@@ -440,19 +438,19 @@
       <!-- TAB 7 -->
       <section class="tab-panel" id="tab-backup">
         <div class="card">
-          <div class="card-head"><div><h2>Security Passcode, Publish &amp; Backup</h2><p>Apna private passcode update karein aur changes live publish karein.</p></div></div>
-          <div class="size-meter"><span>Total Content Size (Photos included):</span><strong id="dataSizeText">0 KB / 900 KB</strong></div>
+          <div class="card-head"><div><h2>Publish, Backup &amp; Cloud Security</h2><p>JSON backup export/import karein aur changes live Firebase Cloud par publish karein.</p></div></div>
+          <div class="size-meter"><span>Total Content Size (Photos included — Firestore Safe Cap):</span><strong id="dataSizeText">0 KB / 850 KB</strong></div>
           <div class="img-btn-row" style="margin-bottom:18px;">
             <button class="btn btn-gold" type="button" id="btnExportJson">Download site-data.json</button>
             <label class="btn btn-outline">Import site-data.json<input type="file" accept=".json,application/json" hidden id="inputImportJson"></label>
             <button class="btn btn-danger" type="button" id="btnResetDefaults">Reset to Default Data</button>
           </div>
-          <div class="grid-2" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);">
-            <div class="field"><label for="newLocalPin">Set New Private Passcode (Min 4 digits)</label><input type="password" id="newLocalPin" inputmode="numeric" placeholder="Enter strong secret passcode"></div>
-            <div class="field" style="justify-content:flex-end;"><button class="btn btn-gold" type="button" id="btnUpdatePin">Save New Passcode</button></div>
+          <div class="grid-2" id="localPasscodeBlock" style="display:none;margin-top:16px;padding-top:16px;border-top:1px solid var(--border);">
+            <div class="field"><label for="newLocalPin">Local Passcode (Disabled in Cloud Mode)</label><input type="password" id="newLocalPin" inputmode="numeric" placeholder="Disabled in Firebase Cloud Mode" disabled></div>
+            <div class="field" style="justify-content:flex-end;"><button class="btn btn-gold" type="button" id="btnUpdatePin" disabled>Disabled</button></div>
           </div>
           <p style="font-size:0.8rem;color:var(--muted);line-height:1.65;margin-top:12px;">
-            <strong>Best Security Tip:</strong> Public website par admin link completely hidden hai — aap <code>/admin.html</code> bookmark karke open karein. Live cloud updates ke liye <code>firebase-config.js</code> me keys paste kar dein.
+            <strong>Security Notice:</strong> Real admin security Firebase Authentication aur Firebase Console me deployed restrictive <code>firestore.rules</code> par depend karti hai. Reset karne se pehle automatic JSON backup download hoga.
           </p>
         </div>
       </section>
@@ -467,16 +465,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=11"></script>
+  <script src="firebase-config.js?v=12"></script>
 
   <script>
   (function () {
     'use strict';
 
     var STORAGE_KEY = 'aks_empire_cms_data_v1';
-    var PIN_KEY = 'aks_empire_admin_pin_v2';
-    var SESSION_KEY = 'aks_empire_admin_auth_v2';
     var DEFAULT_ALLOWED_ADMINS = ['empiresaks@gmail.com', 'atulsingh.as4564@gmail.com'];
+    var SIZE_WARN_KB = 700;
+    var SIZE_MAX_KB = 850;
 
     var DEFAULT_DATA = {
       updatedAt: 0,
@@ -528,12 +526,12 @@
         description: 'Explore the 6 ventures under the AKS Empire parent group—from our physical service center in Govindgarh, Rewa to online Pan-India tech and financial solutions.'
       },
       ventures: [
-        { name: 'SOLVIA', tag: 'DIGITAL • FINANCIAL • TRAVEL • ALL SERVICES', parent: 'By AKS ENTERPRISES (Main Shop)', category: 'all-services', description: 'Our main physical service center in Govindgarh, Rewa for MPOnline, CSC, digital documentation, AEPS banking, financial assistance, and travel bookings.', chips: ['Main Shop • Rewa', 'Digital & Finance', 'All Services'], link: 'https://aksempires.github.io/Solvia/', logo: 'solvia-logo.png', boxTheme: 'light' },
-        { name: 'KREON', tag: 'TECH • SMART TECH SOLUTIONS', parent: 'By AKS TECHNOLOGY (Online • Pan-India)', category: 'tech', description: 'Online website development, mobile apps, QR digital menus, and smart business automation built for local shops in Rewa and clients across India.', chips: ['Websites & Apps', 'All India Online'], link: 'https://aksempires.github.io/Kreon/', logo: 'kreon-logo.png', boxTheme: 'dark' },
-        { name: 'ARTHAM', tag: 'FINANCE • INSURANCE • INVESTMENT • LOAN', parent: 'By AKS FINANCIAL SERVICES (Online • Pan-India)', category: 'finance', description: 'Online advisory for life, health, and motor insurance, SIP & mutual fund planning, and personal or business loans across Rewa and All India.', chips: ['Insurance & Loans', 'All India Online'], link: 'https://aksempires.github.io/Artham/', logo: 'artham-logo.png', boxTheme: 'light' },
-        { name: 'ROOMZY', tag: 'ROOM RENT • PG SERVICES', parent: 'By AKS HOME CONNECT (Online)', category: 'room-pg', description: 'Online platform for verified PG accommodations, rental rooms, and family stays in Govindgarh and Rewa with transparent terms.', chips: ['Verified PGs', 'Room Rentals'], link: 'https://aksempires.github.io/Roomzy/', logo: 'roomzy-logo.png', boxTheme: 'light' },
-        { name: 'SAFAR', tag: 'TRAVEL • CAR RENTALS & TAXI', parent: 'By AKS LIFESTYLE & SERVICES (Online)', category: 'travel', description: 'Online cab booking for outstation trips, local hourly rentals, and intercity travel from Govindgarh and Rewa with transparent fares.', chips: ['Intercity Cabs', 'Outstation Taxi'], link: 'https://aksempires.github.io/Safar/', logo: 'safar-logo.png', boxTheme: 'light' },
-        { name: 'HOMECRAFT', tag: 'HOME SERVICES • INTERIORS • TILES • RAILINGS • PAINTING', parent: 'By AKS LIFESTYLE & SERVICES (Online)', category: 'home-services', description: 'Complete home improvement services in Govindgarh and Rewa covering interiors, tile work, steel & glass railings, and professional painting.', chips: ['Interiors & Tiles', 'Railings & Painting'], link: 'https://aksempires.github.io/Homecraft/', logo: 'homecraft-logo.png', boxTheme: 'light' }
+        { name: 'SOLVIA', tag: 'DIGITAL • FINANCIAL • TRAVEL • ALL SERVICES', shortTag: 'Digital & Travel', parent: 'By AKS ENTERPRISES (Main Shop)', category: 'all-services', description: 'Our main physical service center in Govindgarh, Rewa for MPOnline, CSC, digital documentation, AEPS banking, financial assistance, and travel bookings.', chips: ['Main Shop • Rewa', 'Digital & Finance', 'All Services'], link: 'https://aksempires.github.io/Solvia/', logo: 'solvia-logo.png', boxTheme: 'light' },
+        { name: 'KREON', tag: 'TECH • SMART TECH SOLUTIONS', shortTag: 'Smart Tech', parent: 'By AKS TECHNOLOGY (Online • Pan-India)', category: 'tech', description: 'Online website development, mobile apps, QR digital menus, and smart business automation built for local shops in Rewa and clients across India.', chips: ['Websites & Apps', 'All India Online'], link: 'https://aksempires.github.io/Kreon/', logo: 'kreon-logo.png', boxTheme: 'dark' },
+        { name: 'ARTHAM', tag: 'FINANCE • INSURANCE • INVESTMENT • LOAN', shortTag: 'Finance & Loans', parent: 'By AKS FINANCIAL SERVICES (Online • Pan-India)', category: 'finance', description: 'Online advisory for life, health, and motor insurance, SIP & mutual fund planning, and personal or business loans across Rewa and All India.', chips: ['Insurance & Loans', 'All India Online'], link: 'https://aksempires.github.io/Artham/', logo: 'artham-logo.png', boxTheme: 'light' },
+        { name: 'ROOMZY', tag: 'ROOM RENT • PG SERVICES', shortTag: 'Room Rent & PG', parent: 'By AKS HOME CONNECT (Online)', category: 'room-pg', description: 'Online platform for verified PG accommodations, rental rooms, and family stays in Govindgarh and Rewa with transparent terms.', chips: ['Verified PGs', 'Room Rentals'], link: 'https://aksempires.github.io/Roomzy/', logo: 'roomzy-logo.png', boxTheme: 'light' },
+        { name: 'SAFAR', tag: 'TRAVEL • CAR RENTALS & TAXI', shortTag: 'Travel & Cabs', parent: 'By AKS LIFESTYLE & SERVICES (Online)', category: 'travel', description: 'Online cab booking for outstation trips, local hourly rentals, and intercity travel from Govindgarh and Rewa with transparent fares.', chips: ['Intercity Cabs', 'Outstation Taxi'], link: 'https://aksempires.github.io/Safar/', logo: 'safar-logo.png', boxTheme: 'light' },
+        { name: 'HOMECRAFT', tag: 'HOME SERVICES • INTERIORS • TILES • RAILINGS • PAINTING', shortTag: 'Home & Interiors', parent: 'By AKS LIFESTYLE & SERVICES (Online)', category: 'home-services', description: 'Complete home improvement services in Govindgarh and Rewa covering interiors, tile work, steel & glass railings, and professional painting.', chips: ['Interiors & Tiles', 'Railings & Painting'], link: 'https://aksempires.github.io/Homecraft/', logo: 'homecraft-logo.png', boxTheme: 'light' }
       ],
       team: {
         enabled: true,
@@ -603,21 +601,55 @@
     ];
 
     var state = JSON.parse(JSON.stringify(DEFAULT_DATA));
-    var isCloudMode = false, db = null, auth = null, dashboardOpened = false;
+    var isCloudMode = false;
+    var db = null;
+    var auth = null;
+    var dashboardOpened = false;
+    var isInitialCloudLoading = false;
+    var isSaving = false;
+    var sizeMeterTimer = null;
+
+    function isPlainObject(val) {
+      return !!(val && typeof val === 'object' && !Array.isArray(val));
+    }
 
     function escHtml(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
     function escAttr(s) { return escHtml(s).replace(/"/g, '&quot;'); }
+
     function showToast(msg, isError) {
       var t = document.getElementById('toast');
       if (!t) return;
       t.textContent = msg;
       t.className = 'toast show' + (isError ? ' err' : '');
       clearTimeout(t._timer);
-      t._timer = setTimeout(function () { t.className = 'toast'; }, 3400);
+      t._timer = setTimeout(function () { t.className = 'toast'; }, 3600);
+    }
+
+    function normalizeWhatsappNumber(raw) {
+      var digits = String(raw || '').replace(/\D/g, '');
+      if (!digits) return '';
+      if (digits.length === 10) return '91' + digits;
+      if (digits.length === 11 && digits.charAt(0) === '0') return '91' + digits.slice(1);
+      if (digits.length >= 10 && digits.length <= 15) return digits;
+      return '';
+    }
+
+    function sanitizeImageSrc(src) {
+      var s = String(src || '').replace(/[\u0000-\u001F\u007F]/g, '').trim();
+      if (!s) return '';
+      if (/^https?:\/\//i.test(s)) {
+        return /^https?:\/\/[^\s\/$.?#][^\s]*$/i.test(s) ? s : '';
+      }
+      if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+\/=\s]+$/i.test(s)) return s;
+      if (s.indexOf('//') === 0 || s.indexOf('..') !== -1 || s.indexOf('\\') !== -1) return '';
+      if (/^[a-z][a-z0-9+.-]*:/i.test(s)) return '';
+      if (/^(\/|\.\/)?[A-Za-z0-9._\-\/]+(\?[A-Za-z0-9._~=&\-%+]*)?$/.test(s)) return s;
+      return '';
     }
 
     function setPreviewSrc(imgEl, src) {
       if (!imgEl) return;
+      var safeSrc = sanitizeImageSrc(src) || 'aks-empire-logo.png';
       imgEl.dataset.triedAlt = '';
       imgEl.onerror = function () {
         var cur = imgEl.getAttribute('src') || '';
@@ -626,18 +658,26 @@
           imgEl.src = cur.indexOf('assets/') === 0 ? cur.replace(/^assets\//, '') : ('assets/' + cur);
         }
       };
-      imgEl.src = src || 'aks-empire-logo.png';
+      imgEl.src = safeSrc;
     }
 
-    function hasFirebaseConfig() {
+    function hasConfiguredFirebaseObject() {
       var cfg = window.AKS_FIREBASE_CONFIG;
       return !!(
         cfg &&
         cfg.apiKey &&
         cfg.projectId &&
         String(cfg.apiKey).indexOf('YOUR_') !== 0 &&
-        String(cfg.projectId).indexOf('YOUR_') !== 0 &&
-        typeof firebase !== 'undefined'
+        String(cfg.projectId).indexOf('YOUR_') !== 0
+      );
+    }
+
+    function hasFirebaseSdkReady() {
+      return !!(
+        typeof firebase !== 'undefined' &&
+        typeof firebase.initializeApp === 'function' &&
+        typeof firebase.auth === 'function' &&
+        typeof firebase.firestore === 'function'
       );
     }
 
@@ -655,36 +695,136 @@
       });
     }
 
+    function validateImportedSiteData(obj) {
+      if (!isPlainObject(obj)) {
+        return { ok: false, error: 'Root JSON ek valid object hona chahiye.' };
+      }
+      var recognizedKeys = ['brand', 'menu', 'hero', 'about', 'venturesSection', 'ventures', 'team', 'standard', 'vision', 'contact', 'assistant'];
+      var hasAny = recognizedKeys.some(function (k) { return obj[k] !== undefined; });
+      if (!hasAny) {
+        return { ok: false, error: 'JSON me koi bhi valid AKS Empire section key nahi mili.' };
+      }
+      var objectSections = ['brand', 'hero', 'about', 'venturesSection', 'team', 'standard', 'vision', 'contact', 'assistant'];
+      for (var i = 0; i < objectSections.length; i++) {
+        var key = objectSections[i];
+        if (obj[key] !== undefined && !isPlainObject(obj[key])) {
+          return { ok: false, error: '"' + key + '" ek object hona chahiye.' };
+        }
+      }
+      if (obj.menu !== undefined) {
+        if (!Array.isArray(obj.menu)) return { ok: false, error: '"menu" ek array hona chahiye.' };
+        for (var m = 0; m < obj.menu.length; m++) {
+          if (!isPlainObject(obj.menu[m]) || typeof obj.menu[m].label !== 'string') {
+            return { ok: false, error: 'menu[' + m + '] valid item nahi hai.' };
+          }
+        }
+      }
+      if (obj.ventures !== undefined) {
+        if (!Array.isArray(obj.ventures)) return { ok: false, error: '"ventures" ek array hona chahiye.' };
+        for (var v = 0; v < obj.ventures.length; v++) {
+          if (!isPlainObject(obj.ventures[v]) || typeof obj.ventures[v].name !== 'string') {
+            return { ok: false, error: 'ventures[' + v + '] valid venture object nahi hai.' };
+          }
+          if (obj.ventures[v].chips !== undefined && !Array.isArray(obj.ventures[v].chips) && typeof obj.ventures[v].chips !== 'string') {
+            return { ok: false, error: 'ventures[' + v + '].chips array ya string hona chahiye.' };
+          }
+        }
+      }
+      if (obj.about && obj.about.highlights !== undefined) {
+        if (!Array.isArray(obj.about.highlights)) return { ok: false, error: '"about.highlights" ek array hona chahiye.' };
+        for (var h = 0; h < obj.about.highlights.length; h++) {
+          if (!isPlainObject(obj.about.highlights[h])) {
+            return { ok: false, error: 'about.highlights[' + h + '] ek object hona chahiye.' };
+          }
+        }
+      }
+      if (obj.team && obj.team.members !== undefined) {
+        if (!Array.isArray(obj.team.members)) return { ok: false, error: '"team.members" ek array hona chahiye.' };
+        for (var t = 0; t < obj.team.members.length; t++) {
+          if (!isPlainObject(obj.team.members[t]) || typeof obj.team.members[t].name !== 'string') {
+            return { ok: false, error: 'team.members[' + t + '] valid member object nahi hai.' };
+          }
+        }
+      }
+      if (obj.vision && obj.vision.pillars !== undefined) {
+        if (!Array.isArray(obj.vision.pillars) || !obj.vision.pillars.every(function (p) { return typeof p === 'string'; })) {
+          return { ok: false, error: '"vision.pillars" strings ka array hona chahiye.' };
+        }
+      }
+      if (obj.contact && obj.contact.socials !== undefined && !isPlainObject(obj.contact.socials)) {
+        return { ok: false, error: '"contact.socials" ek object hona chahiye.' };
+      }
+      return { ok: true };
+    }
+
     function mergeWithDefaults(incoming) {
       var base = JSON.parse(JSON.stringify(DEFAULT_DATA));
-      if (!incoming || typeof incoming !== 'object') return base;
+      if (!isPlainObject(incoming)) return base;
       Object.keys(base).forEach(function (key) {
         if (incoming[key] !== undefined) {
-          if (Array.isArray(base[key])) base[key] = Array.isArray(incoming[key]) ? incoming[key] : base[key];
-          else if (base[key] && typeof base[key] === 'object') {
-            base[key] = Object.assign({}, base[key], incoming[key]);
-            if (key === 'contact' && incoming.contact && incoming.contact.socials) {
-              base.contact.socials = Object.assign({}, DEFAULT_DATA.contact.socials, incoming.contact.socials);
+          if (Array.isArray(base[key])) {
+            if (Array.isArray(incoming[key])) {
+              base[key] = incoming[key].filter(isPlainObject).map(function (item) {
+                return Object.assign({}, item);
+              });
             }
-          } else base[key] = incoming[key];
+          } else if (isPlainObject(base[key])) {
+            if (isPlainObject(incoming[key])) {
+              base[key] = Object.assign({}, base[key], incoming[key]);
+              if (key === 'contact') {
+                base.contact.socials = isPlainObject(incoming.contact.socials)
+                  ? Object.assign({}, DEFAULT_DATA.contact.socials, incoming.contact.socials)
+                  : Object.assign({}, DEFAULT_DATA.contact.socials);
+              }
+              if (key === 'about') {
+                base.about.highlights = Array.isArray(base.about.highlights)
+                  ? base.about.highlights.filter(isPlainObject).map(function (item) { return Object.assign({}, item); })
+                  : JSON.parse(JSON.stringify(DEFAULT_DATA.about.highlights));
+              }
+              if (key === 'team') {
+                base.team.members = Array.isArray(base.team.members)
+                  ? base.team.members.filter(isPlainObject).map(function (item) { return Object.assign({}, item); })
+                  : JSON.parse(JSON.stringify(DEFAULT_DATA.team.members));
+              }
+              if (key === 'vision') {
+                base.vision.pillars = Array.isArray(base.vision.pillars)
+                  ? base.vision.pillars.filter(function (p) { return typeof p === 'string'; })
+                  : JSON.parse(JSON.stringify(DEFAULT_DATA.vision.pillars));
+              }
+            }
+          } else {
+            base[key] = incoming[key];
+          }
         }
       });
       return base;
     }
 
     function compressImageFile(file, maxSize, callback) {
+      if (!file || (file.type && !/^image\//i.test(file.type))) {
+        showToast('Sirf valid image file (PNG, JPG, WebP) select karein.', true);
+        return;
+      }
+      if (file.size && file.size > 15 * 1024 * 1024) {
+        showToast('Image file 15 MB se badi hai. Chhoti photo select karein.', true);
+        return;
+      }
       var reader = new FileReader();
+      reader.onerror = function () { showToast('Image file load nahi ho paayi.', true); };
       reader.onload = function (ev) {
         var img = new Image();
         img.onload = function () {
           var w = img.width, h = img.height, limit = maxSize || 520;
+          if (!w || !h) { showToast('Invalid image dimensions.', true); return; }
           if (w > limit || h > limit) {
             if (w >= h) { h = Math.round(h * (limit / w)); w = limit; }
             else { w = Math.round(w * (limit / h)); h = limit; }
           }
           var canvas = document.createElement('canvas');
           canvas.width = w; canvas.height = h;
-          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          var ctx = canvas.getContext('2d');
+          if (!ctx) { showToast('Browser canvas image compress nahi kar saka.', true); return; }
+          ctx.drawImage(img, 0, 0, w, h);
           var isPng = /png|webp/i.test(file.type);
           var dataUrl = canvas.toDataURL('image/webp', 0.82);
           if (dataUrl.indexOf('data:image/webp') !== 0) dataUrl = isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.82);
@@ -700,10 +840,42 @@
       var kb = Math.round(new Blob([JSON.stringify(state)]).size / 1024);
       var el = document.getElementById('dataSizeText');
       if (el) {
-        el.textContent = kb + ' KB / 900 KB';
-        el.style.color = kb > 850 ? '#f87171' : (kb > 600 ? '#fbbf24' : '#34d399');
+        el.textContent = kb + ' KB / ' + SIZE_MAX_KB + ' KB';
+        el.style.color = kb > SIZE_MAX_KB ? '#f87171' : (kb > SIZE_WARN_KB ? '#fbbf24' : '#34d399');
       }
       return kb;
+    }
+
+    function scheduleLiveSizeUpdate() {
+      clearTimeout(sizeMeterTimer);
+      sizeMeterTimer = setTimeout(function () {
+        if (!dashboardOpened || isInitialCloudLoading) return;
+        readStaticFieldsToState(true);
+        updateSizeMeter();
+      }, 150);
+    }
+
+    function syncStickyTabsOffset() {
+      var topbar = document.getElementById('adminTopbar');
+      var tabsBar = document.getElementById('adminTabsBar');
+      if (topbar && tabsBar) {
+        var h = topbar.offsetHeight;
+        if (h > 0) tabsBar.style.top = h + 'px';
+      }
+    }
+
+    function setActionButtonsLocked(locked, saveLabel) {
+      var btnSave = document.getElementById('btnSaveAll');
+      var btnReset = document.getElementById('btnResetDefaults');
+      var btnExport = document.getElementById('btnExportJson');
+      var btnQuick = document.getElementById('btnQuickExport');
+      if (btnSave) {
+        btnSave.disabled = !!locked;
+        if (saveLabel) btnSave.textContent = saveLabel;
+      }
+      if (btnReset) btnReset.disabled = !!locked;
+      if (btnExport) btnExport.disabled = !!locked;
+      if (btnQuick) btnQuick.disabled = !!locked;
     }
 
     function moveItem(arr, index, delta, renderFn) {
@@ -711,6 +883,7 @@
       if (target < 0 || target >= arr.length) return;
       var tmp = arr[index]; arr[index] = arr[target]; arr[target] = tmp;
       renderFn();
+      updateSizeMeter();
     }
 
     function buildCategoryOptionsHtml(currentVal) {
@@ -815,7 +988,7 @@
       renderMenuList(); renderHighlightsList(); renderTeamList(); renderVenturesList(); updateSizeMeter();
     }
 
-    function readStaticFieldsToState() {
+    function readStaticFieldsToState(skipTimestamp) {
       state.brand.name = document.getElementById('brandName').value.trim() || 'AKS EMPIRE';
       state.brand.subtitle = document.getElementById('brandSub').value.trim();
       state.brand.headerCtaText = document.getElementById('headerCtaText').value.trim();
@@ -872,7 +1045,9 @@
       state.vision.image = document.getElementById('visionImageUrl').value.trim() || 'aks-empire-logo.png';
       state.vision.pillars = document.getElementById('visPillarsIn').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
 
-      state.contact.whatsapp = document.getElementById('ctWhatsapp').value.replace(/\D/g, '');
+      var rawWa = document.getElementById('ctWhatsapp').value;
+      var normWa = normalizeWhatsappNumber(rawWa);
+      state.contact.whatsapp = normWa || rawWa.replace(/\D/g, '');
       state.contact.phoneDisplay = document.getElementById('ctPhone').value.trim();
       state.contact.email = document.getElementById('ctEmail').value.trim();
       state.contact.office = document.getElementById('ctOffice').value.trim();
@@ -898,7 +1073,7 @@
         welcome: document.getElementById('aiWelcome').value.trim() || DEFAULT_DATA.assistant.welcome
       };
 
-      state.updatedAt = Date.now();
+      if (!skipTimestamp) state.updatedAt = Date.now();
     }
 
     function renderMenuList() {
@@ -921,12 +1096,12 @@
           '</div>';
         list.appendChild(box);
       });
-      list.querySelectorAll('[data-m-label]').forEach(function (el) { el.addEventListener('input', function () { state.menu[+el.dataset.mLabel].label = el.value; }); });
-      list.querySelectorAll('[data-m-href]').forEach(function (el) { el.addEventListener('input', function () { state.menu[+el.dataset.mHref].href = el.value; }); });
-      list.querySelectorAll('[data-m-vis]').forEach(function (el) { el.addEventListener('change', function () { state.menu[+el.dataset.mVis].visible = el.checked; }); });
+      list.querySelectorAll('[data-m-label]').forEach(function (el) { el.addEventListener('input', function () { state.menu[+el.dataset.mLabel].label = el.value; scheduleLiveSizeUpdate(); }); });
+      list.querySelectorAll('[data-m-href]').forEach(function (el) { el.addEventListener('input', function () { state.menu[+el.dataset.mHref].href = el.value; scheduleLiveSizeUpdate(); }); });
+      list.querySelectorAll('[data-m-vis]').forEach(function (el) { el.addEventListener('change', function () { state.menu[+el.dataset.mVis].visible = el.checked; scheduleLiveSizeUpdate(); }); });
       list.querySelectorAll('[data-m-up]').forEach(function (el) { el.addEventListener('click', function () { moveItem(state.menu, +el.dataset.mUp, -1, renderMenuList); }); });
       list.querySelectorAll('[data-m-dn]').forEach(function (el) { el.addEventListener('click', function () { moveItem(state.menu, +el.dataset.mDn, 1, renderMenuList); }); });
-      list.querySelectorAll('[data-m-del]').forEach(function (el) { el.addEventListener('click', function () { state.menu.splice(+el.dataset.mDel, 1); renderMenuList(); }); });
+      list.querySelectorAll('[data-m-del]').forEach(function (el) { el.addEventListener('click', function () { state.menu.splice(+el.dataset.mDel, 1); renderMenuList(); updateSizeMeter(); }); });
     }
 
     function renderHighlightsList() {
@@ -943,9 +1118,9 @@
           '</div>';
         list.appendChild(box);
       });
-      list.querySelectorAll('[data-h-title]').forEach(function (el) { el.addEventListener('input', function () { state.about.highlights[+el.dataset.hTitle].title = el.value; }); });
-      list.querySelectorAll('[data-h-text]').forEach(function (el) { el.addEventListener('input', function () { state.about.highlights[+el.dataset.hText].text = el.value; }); });
-      list.querySelectorAll('[data-h-del]').forEach(function (el) { el.addEventListener('click', function () { state.about.highlights.splice(+el.dataset.hDel, 1); renderHighlightsList(); }); });
+      list.querySelectorAll('[data-h-title]').forEach(function (el) { el.addEventListener('input', function () { state.about.highlights[+el.dataset.hTitle].title = el.value; scheduleLiveSizeUpdate(); }); });
+      list.querySelectorAll('[data-h-text]').forEach(function (el) { el.addEventListener('input', function () { state.about.highlights[+el.dataset.hText].text = el.value; scheduleLiveSizeUpdate(); }); });
+      list.querySelectorAll('[data-h-del]').forEach(function (el) { el.addEventListener('click', function () { state.about.highlights.splice(+el.dataset.hDel, 1); renderHighlightsList(); updateSizeMeter(); }); });
     }
 
     function renderTeamList() {
@@ -955,7 +1130,7 @@
         var box = document.createElement('div');
         box.className = 'item-box';
         box.innerHTML =
-          '<div class="item-bar"><strong>' + escHtml(m.name || ('Team Member #' + (idx + 1))) + '</strong>' +
+          '<div class="item-bar"><strong data-t-heading="' + idx + '">' + escHtml(m.name || ('Team Member #' + (idx + 1))) + '</strong>' +
             '<div class="item-tools">' +
               '<button class="btn btn-soft btn-sm" type="button" data-t-up="' + idx + '">Up</button>' +
               '<button class="btn btn-soft btn-sm" type="button" data-t-dn="' + idx + '">Down</button>' +
@@ -985,11 +1160,19 @@
           setPreviewSrc(thImg, m.image);
         }
       });
-      list.querySelectorAll('[data-t-name]').forEach(function (el) { el.addEventListener('input', function () { state.team.members[+el.dataset.tName].name = el.value; }); });
-      list.querySelectorAll('[data-t-role]').forEach(function (el) { el.addEventListener('input', function () { state.team.members[+el.dataset.tRole].role = el.value; }); });
-      list.querySelectorAll('[data-t-bio]').forEach(function (el) { el.addEventListener('input', function () { state.team.members[+el.dataset.tBio].bio = el.value; }); });
-      list.querySelectorAll('[data-t-link]').forEach(function (el) { el.addEventListener('input', function () { state.team.members[+el.dataset.tLink].link = el.value; }); });
-      list.querySelectorAll('[data-t-ll]').forEach(function (el) { el.addEventListener('input', function () { state.team.members[+el.dataset.tLl].linkLabel = el.value; }); });
+      list.querySelectorAll('[data-t-name]').forEach(function (el) {
+        el.addEventListener('input', function () {
+          var i = +el.dataset.tName;
+          state.team.members[i].name = el.value;
+          var head = list.querySelector('[data-t-heading="' + i + '"]');
+          if (head) head.textContent = el.value.trim() || ('Team Member #' + (i + 1));
+          scheduleLiveSizeUpdate();
+        });
+      });
+      list.querySelectorAll('[data-t-role]').forEach(function (el) { el.addEventListener('input', function () { state.team.members[+el.dataset.tRole].role = el.value; scheduleLiveSizeUpdate(); }); });
+      list.querySelectorAll('[data-t-bio]').forEach(function (el) { el.addEventListener('input', function () { state.team.members[+el.dataset.tBio].bio = el.value; scheduleLiveSizeUpdate(); }); });
+      list.querySelectorAll('[data-t-link]').forEach(function (el) { el.addEventListener('input', function () { state.team.members[+el.dataset.tLink].link = el.value; scheduleLiveSizeUpdate(); }); });
+      list.querySelectorAll('[data-t-ll]').forEach(function (el) { el.addEventListener('input', function () { state.team.members[+el.dataset.tLl].linkLabel = el.value; scheduleLiveSizeUpdate(); }); });
       list.querySelectorAll('[data-t-img]').forEach(function (el) {
         el.addEventListener('input', function () {
           var i = +el.dataset.tImg; state.team.members[i].image = el.value.trim();
@@ -1028,7 +1211,7 @@
         box.className = 'item-box';
         var chipsStr = Array.isArray(v.chips) ? v.chips.join(', ') : (v.chips || '');
         box.innerHTML =
-          '<div class="item-bar"><strong>' + escHtml(v.name || ('Venture #' + (idx + 1))) + '</strong>' +
+          '<div class="item-bar"><strong data-v-heading="' + idx + '">' + escHtml(v.name || ('Venture #' + (idx + 1))) + '</strong>' +
             '<div class="item-tools">' +
               '<button class="btn btn-soft btn-sm" type="button" data-v-up="' + idx + '">Up</button>' +
               '<button class="btn btn-soft btn-sm" type="button" data-v-dn="' + idx + '">Down</button>' +
@@ -1039,7 +1222,8 @@
             '<div class="field"><label>Tag (Gold Line)</label><input type="text" value="' + escAttr(v.tag) + '" data-v-tag="' + idx + '"></div>' +
             '<div class="field"><label>Category Filter</label><select data-v-cat="' + idx + '">' + buildCategoryOptionsHtml(v.category) + '</select></div>' +
           '</div>' +
-          '<div class="grid-2">' +
+          '<div class="grid-3">' +
+            '<div class="field"><label>Footer Short Tag</label><input type="text" value="' + escAttr(v.shortTag || '') + '" placeholder="e.g. Digital &amp; Travel" data-v-shorttag="' + idx + '"></div>' +
             '<div class="field"><label>Parent Venture Line</label><input type="text" value="' + escAttr(v.parent) + '" data-v-parent="' + idx + '"></div>' +
             '<div class="field"><label>Portal Website Link</label><input type="url" value="' + escAttr(v.link) + '" placeholder="https://aksempires.github.io/..." data-v-link="' + idx + '"></div>' +
           '</div>' +
@@ -1066,14 +1250,23 @@
           setPreviewSrc(vImg, v.logo);
         }
       });
-      list.querySelectorAll('[data-v-name]').forEach(function (el) { el.addEventListener('input', function () { state.ventures[+el.dataset.vName].name = el.value; }); });
-      list.querySelectorAll('[data-v-tag]').forEach(function (el) { el.addEventListener('input', function () { state.ventures[+el.dataset.vTag].tag = el.value; }); });
-      list.querySelectorAll('[data-v-cat]').forEach(function (el) { el.addEventListener('change', function () { state.ventures[+el.dataset.vCat].category = el.value; }); });
-      list.querySelectorAll('[data-v-parent]').forEach(function (el) { el.addEventListener('input', function () { state.ventures[+el.dataset.vParent].parent = el.value; }); });
-      list.querySelectorAll('[data-v-link]').forEach(function (el) { el.addEventListener('input', function () { state.ventures[+el.dataset.vLink].link = el.value.trim(); }); });
-      list.querySelectorAll('[data-v-desc]').forEach(function (el) { el.addEventListener('input', function () { state.ventures[+el.dataset.vDesc].description = el.value; }); });
-      list.querySelectorAll('[data-v-chips]').forEach(function (el) { el.addEventListener('input', function () { state.ventures[+el.dataset.vChips].chips = el.value.split(',').map(function (c) { return c.trim(); }).filter(Boolean); }); });
-      list.querySelectorAll('[data-v-theme]').forEach(function (el) { el.addEventListener('change', function () { state.ventures[+el.dataset.vTheme].boxTheme = el.value; }); });
+      list.querySelectorAll('[data-v-name]').forEach(function (el) {
+        el.addEventListener('input', function () {
+          var i = +el.dataset.vName;
+          state.ventures[i].name = el.value;
+          var head = list.querySelector('[data-v-heading="' + i + '"]');
+          if (head) head.textContent = el.value.trim() || ('Venture #' + (i + 1));
+          scheduleLiveSizeUpdate();
+        });
+      });
+      list.querySelectorAll('[data-v-tag]').forEach(function (el) { el.addEventListener('input', function () { state.ventures[+el.dataset.vTag].tag = el.value; scheduleLiveSizeUpdate(); }); });
+      list.querySelectorAll('[data-v-shorttag]').forEach(function (el) { el.addEventListener('input', function () { state.ventures[+el.dataset.vShorttag].shortTag = el.value; scheduleLiveSizeUpdate(); }); });
+      list.querySelectorAll('[data-v-cat]').forEach(function (el) { el.addEventListener('change', function () { state.ventures[+el.dataset.vCat].category = el.value; scheduleLiveSizeUpdate(); }); });
+      list.querySelectorAll('[data-v-parent]').forEach(function (el) { el.addEventListener('input', function () { state.ventures[+el.dataset.vParent].parent = el.value; scheduleLiveSizeUpdate(); }); });
+      list.querySelectorAll('[data-v-link]').forEach(function (el) { el.addEventListener('input', function () { state.ventures[+el.dataset.vLink].link = el.value.trim(); scheduleLiveSizeUpdate(); }); });
+      list.querySelectorAll('[data-v-desc]').forEach(function (el) { el.addEventListener('input', function () { state.ventures[+el.dataset.vDesc].description = el.value; scheduleLiveSizeUpdate(); }); });
+      list.querySelectorAll('[data-v-chips]').forEach(function (el) { el.addEventListener('input', function () { state.ventures[+el.dataset.vChips].chips = el.value.split(',').map(function (c) { return c.trim(); }).filter(Boolean); scheduleLiveSizeUpdate(); }); });
+      list.querySelectorAll('[data-v-theme]').forEach(function (el) { el.addEventListener('change', function () { state.ventures[+el.dataset.vTheme].boxTheme = el.value; scheduleLiveSizeUpdate(); }); });
       list.querySelectorAll('[data-v-logo]').forEach(function (el) {
         el.addEventListener('input', function () {
           var i = +el.dataset.vLogo; state.ventures[i].logo = el.value.trim();
@@ -1110,83 +1303,149 @@
           var prev = document.getElementById(input.getAttribute('data-preview-target'));
           if (field) field.value = dataUrl;
           if (prev) prev.src = dataUrl;
-          readStaticFieldsToState(); updateSizeMeter(); showToast('Image ready! Save All Changes dabayein.');
+          if (input.getAttribute('data-upload-target') === 'brandLogoUrl') {
+            var topImg = document.getElementById('topLogoPreview');
+            if (topImg) topImg.src = dataUrl;
+          }
+          readStaticFieldsToState(true); updateSizeMeter(); showToast('Image ready! Save All Changes dabayein.');
         });
       });
     });
 
     [['brandLogoUrl', 'prevBrandLogo'], ['heroMainImageUrl', 'prevHeroImg'], ['aboutImageUrl', 'prevAboutImg'], ['visionImageUrl', 'prevVisionImg']].forEach(function (pair) {
       var inp = document.getElementById(pair[0]), prev = document.getElementById(pair[1]);
-      if (inp && prev) inp.addEventListener('input', function () { if (inp.value.trim()) setPreviewSrc(prev, inp.value.trim()); });
+      if (inp && prev) {
+        inp.addEventListener('input', function () {
+          if (inp.value.trim()) {
+            setPreviewSrc(prev, inp.value.trim());
+            if (pair[0] === 'brandLogoUrl') setPreviewSrc(document.getElementById('topLogoPreview'), inp.value.trim());
+          }
+        });
+      }
     });
 
-    document.getElementById('btnAddMenu').addEventListener('click', function () { state.menu.push({ label: 'New Page', href: '#connect', visible: true }); renderMenuList(); });
-    document.getElementById('btnAddHighlight').addEventListener('click', function () { state.about.highlights.push({ title: 'Key Strength', text: 'Short highlight' }); renderHighlightsList(); });
-    document.getElementById('btnAddMember').addEventListener('click', function () { state.team.members.push({ name: 'New Member', role: 'TEAM ROLE', bio: 'Short bio.', image: '', link: '', linkLabel: 'Connect' }); renderTeamList(); });
-    document.getElementById('btnAddVenture').addEventListener('click', function () { state.ventures.push({ name: 'NEW VENTURE', tag: 'NEW CATEGORY', parent: 'By AKS EMPIRE', category: 'all-services', description: 'Describe venture.', chips: ['Service 1', 'Service 2'], link: '', logo: '', boxTheme: 'light' }); renderVenturesList(); });
-
-    function saveAllChanges() {
-      readStaticFieldsToState();
-      var kb = updateSizeMeter();
-      var cleanState = JSON.parse(JSON.stringify(state));
-
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanState)); }
-      catch (e) { showToast('Storage full! Heavy photos kam karein.', true); return; }
-
-      if (isCloudMode && db) {
-        if (kb > 950) { showToast('Total size 950 KB limit cross ho gayi.', true); return; }
-        var user = auth && auth.currentUser;
-        if (!user || !isAllowedAdminEmail(user.email)) {
-          showToast('Unauthorized account! Authorized Gmail se login karein.', true);
-          return;
+    // Live size meter updates for static inputs across tabs
+    var workspaceEl = document.querySelector('.workspace');
+    if (workspaceEl) {
+      workspaceEl.addEventListener('input', function (e) {
+        if (e.target && e.target.id && e.target.type !== 'file') {
+          scheduleLiveSizeUpdate();
         }
-        cleanState.updatedBy = user.email;
-        db.collection('siteContent').doc('main').set(cleanState)
-          .then(function () { showToast('Cloud par Live Save ho gaya! Website turant update ho gayi.'); })
-          .catch(function (err) { showToast('Cloud error: ' + err.message, true); });
-      } else {
-        showToast('Saved locally! Live karne ke liye Export JSON karein aur GitHub par site-data.json upload karein.');
-      }
+      });
+      workspaceEl.addEventListener('change', function (e) {
+        if (e.target && e.target.id && e.target.type === 'checkbox') {
+          scheduleLiveSizeUpdate();
+        }
+      });
     }
 
-    function exportSiteJson() {
-      readStaticFieldsToState();
+    document.getElementById('btnAddMenu').addEventListener('click', function () { state.menu.push({ label: 'New Page', href: '#connect', visible: true }); renderMenuList(); updateSizeMeter(); });
+    document.getElementById('btnAddHighlight').addEventListener('click', function () { state.about.highlights.push({ title: 'Key Strength', text: 'Short highlight' }); renderHighlightsList(); updateSizeMeter(); });
+    document.getElementById('btnAddMember').addEventListener('click', function () { state.team.members.push({ name: 'New Member', role: 'TEAM ROLE', bio: 'Short bio.', image: '', link: '', linkLabel: 'Connect' }); renderTeamList(); updateSizeMeter(); });
+    document.getElementById('btnAddVenture').addEventListener('click', function () { state.ventures.push({ name: 'NEW VENTURE', tag: 'NEW CATEGORY', shortTag: '', parent: 'By AKS EMPIRE', category: 'all-services', description: 'Describe venture.', chips: ['Service 1', 'Service 2'], link: '', logo: '', boxTheme: 'light' }); renderVenturesList(); updateSizeMeter(); });
+
+    function exportSiteJson(customFilename) {
+      readStaticFieldsToState(true);
       var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
       var url = URL.createObjectURL(blob);
       var a = document.createElement('a');
-      a.href = url; a.download = 'site-data.json';
+      a.href = url; a.download = customFilename || 'site-data.json';
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-      showToast('site-data.json download ho gaya!');
+      if (!customFilename) showToast('site-data.json download ho gaya!');
+    }
+
+    function saveAllChanges() {
+      if (isInitialCloudLoading) {
+        showToast('Cloud data abhi load ho raha hai, kripya pratiksha karein.', true);
+        return;
+      }
+      if (isSaving) return;
+
+      var rawWaVal = document.getElementById('ctWhatsapp').value.trim();
+      if (rawWaVal) {
+        var normWa = normalizeWhatsappNumber(rawWaVal);
+        if (!normWa) {
+          showToast('Valid WhatsApp number dalein (10-digit Indian ya country code ke saath 10-15 digits).', true);
+          return;
+        }
+        document.getElementById('ctWhatsapp').value = normWa;
+      }
+
+      readStaticFieldsToState(false);
+      var kb = updateSizeMeter();
+      var cleanState = JSON.parse(JSON.stringify(state));
+
+      if (!isCloudMode || !db) {
+        showToast('Cloud mode unavailable! Save blocked for safety.', true);
+        return;
+      }
+
+      if (kb > SIZE_MAX_KB) {
+        showToast('Total size ' + SIZE_MAX_KB + ' KB safe limit cross ho gayi (Firestore 1 MiB limit). Heavy photos kam karein.', true);
+        return;
+      }
+
+      var user = auth && auth.currentUser;
+      if (!user || user.emailVerified !== true || !isAllowedAdminEmail(user.email)) {
+        showToast('Unauthorized ya unverified account! Authorized verified Gmail se login karein.', true);
+        return;
+      }
+
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanState)); }
+      catch (e) { showToast('Local browser storage full! Heavy photos kam karein.', true); return; }
+
+      cleanState.updatedBy = user.email;
+      isSaving = true;
+      setActionButtonsLocked(true, 'Saving...');
+
+      db.collection('siteContent').doc('main').set(cleanState)
+        .then(function () {
+          isSaving = false;
+          setActionButtonsLocked(false, 'Save All Changes');
+          showToast('Cloud par Live Save ho gaya! Website turant update ho gayi.');
+        })
+        .catch(function (err) {
+          isSaving = false;
+          setActionButtonsLocked(false, 'Save All Changes');
+          showToast('Cloud error: ' + (err && err.message ? err.message : 'Save failed'), true);
+        });
     }
 
     document.getElementById('btnSaveAll').addEventListener('click', saveAllChanges);
-    document.getElementById('btnExportJson').addEventListener('click', exportSiteJson);
-    document.getElementById('btnQuickExport').addEventListener('click', exportSiteJson);
+    document.getElementById('btnExportJson').addEventListener('click', function () { exportSiteJson(); });
+    document.getElementById('btnQuickExport').addEventListener('click', function () { exportSiteJson(); });
 
     document.getElementById('inputImportJson').addEventListener('change', function (e) {
       var file = e.target.files && e.target.files[0];
       if (!file) return;
       var reader = new FileReader();
       reader.onload = function (ev) {
-        try { state = mergeWithDefaults(JSON.parse(ev.target.result)); fillFormFields(); showToast('JSON import ho gaya! Ab Save All Changes dabayein.'); }
-        catch (err) { showToast('Invalid JSON file.', true); }
+        try {
+          var parsed = JSON.parse(ev.target.result);
+          var check = validateImportedSiteData(parsed);
+          if (!check.ok) {
+            showToast('Invalid JSON structure: ' + check.error, true);
+            return;
+          }
+          state = mergeWithDefaults(parsed);
+          fillFormFields();
+          showToast('JSON verified & imported! Ab Save All Changes dabayein.');
+        } catch (err) {
+          showToast('Invalid JSON file parse nahi ho paayi.', true);
+        }
       };
       reader.readAsText(file);
       e.target.value = '';
     });
 
     document.getElementById('btnResetDefaults').addEventListener('click', function () {
-      if (!confirm('Reset AKS Empire data to defaults?')) return;
-      state = JSON.parse(JSON.stringify(DEFAULT_DATA)); fillFormFields(); saveAllChanges();
-    });
-
-    document.getElementById('btnUpdatePin').addEventListener('click', function () {
-      var val = document.getElementById('newLocalPin').value.trim();
-      if (val.length < 4) { showToast('Min 4 digits passcode dalein.', true); return; }
-      localStorage.setItem(PIN_KEY, val);
-      document.getElementById('newLocalPin').value = '';
-      showToast('Private passcode updated!');
+      if (isInitialCloudLoading || isSaving) return;
+      if (!confirm('Reset AKS Empire data to defaults? Pehle current data ka automatic JSON backup download hoga.')) return;
+      exportSiteJson('site-data-backup-before-reset-' + Date.now() + '.json');
+      state = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      fillFormFields();
+      saveAllChanges();
     });
 
     document.querySelectorAll('.tab-btn').forEach(function (btn) {
@@ -1199,17 +1458,65 @@
       });
     });
 
-    function fetchJsonIfNewer(currentUpdatedAt) {
-      if (typeof fetch !== 'function') return;
+    function fetchJsonIfNewer(currentUpdatedAt, onDone) {
+      if (typeof fetch !== 'function') {
+        if (onDone) onDone();
+        return;
+      }
       fetch('./site-data.json?t=' + Date.now(), { cache: 'no-store' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) {
-          if (j && (!currentUpdatedAt || (j.updatedAt || 0) >= currentUpdatedAt)) {
+          if (j && validateImportedSiteData(j).ok && (!currentUpdatedAt || (j.updatedAt || 0) >= currentUpdatedAt)) {
             state = mergeWithDefaults(j);
             fillFormFields();
           }
+          if (onDone) onDone();
         })
-        .catch(function () {});
+        .catch(function () {
+          if (onDone) onDone();
+        });
+    }
+
+    function loadInitialCloudState(localUpdatedAt) {
+      var banner = document.getElementById('modeInfoBanner');
+      isInitialCloudLoading = true;
+      setActionButtonsLocked(true, 'Loading Cloud Data...');
+      if (banner) {
+        banner.innerHTML = '<strong>Loading Cloud Data...</strong> Firestore se latest live content fetch ho raha hai — save tab tak locked hai.';
+      }
+
+      function finishUnlock(customBannerHtml) {
+        isInitialCloudLoading = false;
+        setActionButtonsLocked(false, 'Save All Changes');
+        if (banner) {
+          banner.innerHTML = customBannerHtml || '<strong>Cloud Live Mode Active:</strong> Har <strong>Save All Changes</strong> par website turant sabhi visitors ke liye live update hogi.';
+        }
+      }
+
+      db.collection('siteContent').doc('main').get().then(function (doc) {
+        if (doc.exists && doc.data()) {
+          var docData = doc.data();
+          state = mergeWithDefaults(docData);
+          fillFormFields();
+          finishUnlock();
+        } else {
+          fetchJsonIfNewer(localUpdatedAt, function () {
+            finishUnlock();
+          });
+        }
+      }).catch(function (err) {
+        var errMsg = (err && err.message) ? escHtml(err.message) : 'Network/Permission error';
+        if (banner) {
+          banner.innerHTML = '<strong>Cloud Data Load Failed:</strong> ' + errMsg + ' — Live data overwrite se bachane ke liye Save locked hai. <button class="btn btn-outline btn-sm" type="button" id="btnRetryCloudLoad" style="margin-left:8px;">Retry Cloud Load</button>';
+          var retryBtn = document.getElementById('btnRetryCloudLoad');
+          if (retryBtn) {
+            retryBtn.addEventListener('click', function () {
+              loadInitialCloudState(localUpdatedAt);
+            });
+          }
+        }
+        showToast('Cloud load fail ho gaya! Retry karein.', true);
+      });
     }
 
     function openDashboard(userEmail) {
@@ -1217,42 +1524,38 @@
       dashboardOpened = true;
       document.getElementById('loginView').style.display = 'none';
       document.getElementById('adminApp').classList.add('active');
-      document.getElementById('modeStatusText').textContent = isCloudMode
-        ? ('Firebase Cloud Live • ' + (userEmail || 'Admin'))
-        : 'Private Local + JSON Mode';
-      document.getElementById('modeInfoBanner').innerHTML = isCloudMode
-        ? '<strong>Cloud Live Mode Active:</strong> Har <strong>Save All Changes</strong> par website turant sabhi visitors ke liye live update hogi — JSON upload ki zaroorat nahi.'
-        : '<strong>Private Local + JSON Mode:</strong> Edit karke <strong>Export JSON</strong> (<code>site-data.json</code>) GitHub par upload karein, ya live auto-update ke liye <code>firebase-config.js</code> mein apna Firebase config paste karein.';
+      document.getElementById('modeStatusText').textContent = 'Firebase Cloud Live • ' + (userEmail || 'Admin');
+
+      // Hide Local Passcode section in Cloud Mode
+      var localPinBlock = document.getElementById('localPasscodeBlock');
+      if (localPinBlock) localPinBlock.style.display = 'none';
+
+      syncStickyTabsOffset();
+      window.addEventListener('resize', syncStickyTabsOffset);
+      if (typeof ResizeObserver === 'function') {
+        var tb = document.getElementById('adminTopbar');
+        if (tb) {
+          var ro = new ResizeObserver(syncStickyTabsOffset);
+          ro.observe(tb);
+        }
+      }
 
       var localUpdatedAt = 0;
       var localRaw = localStorage.getItem(STORAGE_KEY);
       if (localRaw) {
         try {
           var parsed = JSON.parse(localRaw);
-          state = mergeWithDefaults(parsed);
-          localUpdatedAt = parsed.updatedAt || 0;
+          if (validateImportedSiteData(parsed).ok) {
+            state = mergeWithDefaults(parsed);
+            localUpdatedAt = parsed.updatedAt || 0;
+          }
         } catch (e) {}
       }
       fillFormFields();
-
-      if (isCloudMode && db) {
-        db.collection('siteContent').doc('main').get().then(function (doc) {
-          if (doc.exists) {
-            state = mergeWithDefaults(doc.data());
-            fillFormFields();
-          } else {
-            fetchJsonIfNewer(localUpdatedAt);
-          }
-        }).catch(function () {
-          fetchJsonIfNewer(localUpdatedAt);
-        });
-      } else {
-        fetchJsonIfNewer(localUpdatedAt);
-      }
+      loadInitialCloudState(localUpdatedAt);
     }
 
     document.getElementById('btnLogout').addEventListener('click', function () {
-      sessionStorage.removeItem(SESSION_KEY);
       if (isCloudMode && auth) auth.signOut().then(function () { location.reload(); });
       else location.reload();
     });
@@ -1262,7 +1565,7 @@
     var badge = document.getElementById('loginModeBadge');
     var errEl = document.getElementById('loginError');
 
-    if (hasFirebaseConfig()) {
+    if (hasConfiguredFirebaseObject() && hasFirebaseSdkReady()) {
       isCloudMode = true;
       if (!firebase.apps.length) firebase.initializeApp(window.AKS_FIREBASE_CONFIG);
       db = firebase.firestore();
@@ -1275,12 +1578,36 @@
         if (err && err.message) errEl.textContent = err.message;
       });
 
+      function lockDashboardToLogin(msg) {
+        if (dashboardOpened) {
+          dashboardOpened = false;
+          isInitialCloudLoading = false;
+          isSaving = false;
+          document.getElementById('adminApp').classList.remove('active');
+          document.getElementById('loginView').style.display = 'flex';
+          var passEl = document.getElementById('cloudPass');
+          if (passEl) passEl.value = '';
+        }
+        if (msg) errEl.textContent = msg;
+      }
+
       auth.onAuthStateChanged(function (user) {
-        if (!user) return;
+        if (!user) {
+          if (dashboardOpened) {
+            lockDashboardToLogin('Session expire ya sign out ho gaya hai. Dobara login karein.');
+          }
+          return;
+        }
+        if (user.emailVerified !== true) {
+          lockDashboardToLogin('Account email verified nahi hai. Google Sign-In use karein ya pehle apna admin email verify karein.');
+          auth.signOut();
+          return;
+        }
         if (isAllowedAdminEmail(user.email)) {
+          errEl.textContent = '';
           openDashboard(user.email);
         } else {
-          errEl.textContent = 'Yeh Gmail ID (' + user.email + ') authorized nahi hai.';
+          lockDashboardToLogin('Yeh Gmail ID (' + user.email + ') authorized nahi hai.');
           auth.signOut();
         }
       });
@@ -1289,12 +1616,7 @@
         errEl.textContent = '';
         var provider = new firebase.auth.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
-        auth.signInWithPopup(provider).then(function (res) {
-          if (res.user && !isAllowedAdminEmail(res.user.email)) {
-            errEl.textContent = 'Yeh Gmail ID (' + res.user.email + ') authorized nahi hai.';
-            return auth.signOut();
-          }
-        }).catch(function (err) {
+        auth.signInWithPopup(provider).catch(function (err) {
           if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
             auth.signInWithRedirect(provider);
           } else {
@@ -1313,24 +1635,15 @@
         });
       });
     } else {
+      // Fail-Closed: Never fall back to local passcode or open dashboard when Firebase Auth/Config is unavailable
       isCloudMode = false;
-      badge.textContent = 'Private Owner Mode';
-      document.getElementById('localLoginForm').style.display = 'block';
-      if (sessionStorage.getItem(SESSION_KEY) === '1') {
-        openDashboard();
-      } else {
-        document.getElementById('localLoginForm').addEventListener('submit', function (e) {
-          e.preventDefault();
-          errEl.textContent = '';
-          var savedPin = localStorage.getItem(PIN_KEY) || '4564';
-          if (document.getElementById('localPin').value.trim() === savedPin) {
-            sessionStorage.setItem(SESSION_KEY, '1');
-            openDashboard();
-          } else {
-            errEl.textContent = 'Incorrect passcode.';
-          }
-        });
-      }
+      badge.textContent = 'Security Locked — Firebase Auth Required';
+      badge.classList.add('err');
+      var lockedBox = document.getElementById('authLockedBox');
+      if (lockedBox) lockedBox.style.display = 'block';
+      errEl.textContent = hasConfiguredFirebaseObject()
+        ? 'Firebase Auth SDK load nahi ho saka (network ya ad-blocker check karein). Admin dashboard locked hai.'
+        : 'firebase-config.js missing ya incomplete hai. Admin dashboard locked hai.';
     }
   })();
   </script>

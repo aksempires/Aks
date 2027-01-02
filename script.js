@@ -1,10 +1,11 @@
-/* AKS EMPIRE — Dynamic Site Loader, Compact Footer Portals & Draggable "Ask Aksa" AI (v11) */
+/* AKS EMPIRE — Dynamic Site Loader, Compact Footer Portals & Draggable "Ask Aksa" AI (v12) */
 (function () {
   'use strict';
 
   var currentWhatsapp = '917804872610';
   var firestoreLoaded = false;
   var currentSiteData = null;
+  var activeVentureFilter = 'all';
 
   var SOCIAL_PLATFORMS = [
     {
@@ -44,16 +45,81 @@
       .replace(/'/g, '&#39;');
   }
 
-  function normalizeUrl(url) {
-    var u = String(url || '').trim();
-    if (!u) return '';
+  function normalizeWhatsappNumber(raw) {
+    var digits = String(raw || '').replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.length === 10) return '91' + digits;
+    if (digits.length === 11 && digits.charAt(0) === '0') return '91' + digits.slice(1);
+    if (digits.length >= 10 && digits.length <= 15) return digits;
+    return '';
+  }
+
+  function sanitizeEmail(email) {
+    var clean = String(email || '').replace(/[\u0000-\u001F\u007F]/g, '').trim();
+    if (!/^[^\s@<>'"\\]+@[^\s@<>'"\\]+\.[^\s@<>'"\\]+$/.test(clean)) return '';
+    return clean;
+  }
+
+  function isPlainObj(val) {
+    return !!(val && typeof val === 'object' && !Array.isArray(val));
+  }
+
+  function normalizeUrl(url, fallback) {
+    var fb = typeof fallback === 'string' ? fallback : '';
+    var u = String(url || '').replace(/[\u0000-\u001F\u007F]/g, '').trim();
+    if (!u) return fb;
     u = u.replace(/^(https?:\/\/)?wa\.me\.(?=\d)/i, 'https://wa.me/');
-    if (/^(https?:\/\/|mailto:|tel:|#|\/)/i.test(u)) return u;
+
+    if (/^(javascript|vbscript|data|file|blob):/i.test(u)) return fb;
+
+    if (u.charAt(0) === '#') {
+      return /^#[A-Za-z0-9_\-:.]*$/.test(u) ? u : fb;
+    }
+
+    if (/^https?:\/\//i.test(u)) {
+      return /^https?:\/\/[^\s\/$.?#][^\s]*$/i.test(u) ? u : fb;
+    }
+    if (/^mailto:/i.test(u)) {
+      var addrPart = u.slice(7).split('?')[0];
+      return sanitizeEmail(addrPart) ? u : fb;
+    }
+    if (/^tel:/i.test(u)) {
+      var telPart = u.slice(4).trim();
+      return /^[+\d][\d\s\-().]{5,24}$/.test(telPart) ? ('tel:' + telPart.replace(/\s+/g, '')) : fb;
+    }
+
+    if (u.indexOf('//') === 0 || u.indexOf('\\') !== -1) return fb;
+    if (u.charAt(0) === '/') {
+      return (u.indexOf('..') === -1 && !/\s/.test(u)) ? u : fb;
+    }
+
     if (/^www\./i.test(u)) return 'https://' + u;
     if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$|\?|#)/i.test(u) && !/\.(html?|php|pdf|png|jpe?g|webp|svg|css|js|json|xml)$/i.test(u)) {
       return 'https://' + u;
     }
-    return u;
+
+    var firstSlash = u.search(/[\/?#]/);
+    var schemeCheck = firstSlash === -1 ? u : u.slice(0, firstSlash);
+    if (schemeCheck.indexOf(':') !== -1) return fb;
+
+    if (u.indexOf('..') !== -1) return fb;
+    if (/^(\.\/)?[A-Za-z0-9._\-\/]+([?#][A-Za-z0-9._~:\/?#@!$&'()*+,;=%\-]*)?$/.test(u)) {
+      return u;
+    }
+    return fb;
+  }
+
+  function sanitizeImageSrc(src) {
+    var s = String(src || '').replace(/[\u0000-\u001F\u007F]/g, '').trim();
+    if (!s) return '';
+    if (/^https?:\/\//i.test(s)) {
+      return /^https?:\/\/[^\s\/$.?#][^\s]*$/i.test(s) ? s : '';
+    }
+    if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+\/=\s]+$/i.test(s)) return s;
+    if (s.indexOf('//') === 0 || s.indexOf('..') !== -1 || s.indexOf('\\') !== -1) return '';
+    if (/^[a-z][a-z0-9+.-]*:/i.test(s)) return '';
+    if (/^(\/|\.\/)?[A-Za-z0-9._\-\/]+(\?[A-Za-z0-9._~=&\-%+]*)?$/.test(s)) return s;
+    return '';
   }
 
   function formatBrandTitle(name) {
@@ -72,7 +138,7 @@
 
   function setImgWithFallback(imgEl, src, fallbackSvgHtml) {
     if (!imgEl) return;
-    var targetSrc = String(src || '').trim();
+    var targetSrc = sanitizeImageSrc(src);
     if (!targetSrc) {
       if (fallbackSvgHtml && imgEl.parentNode) imgEl.parentNode.innerHTML = fallbackSvgHtml;
       return;
@@ -182,59 +248,12 @@
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
 
-  /* ---------- Scoped CSS for Dynamic Sections, Compact Footer Portals & Draggable Aksa ---------- */
+  /* ---------- Scoped CSS for Draggable "Ask Aksa" AI Widget (Static Section CSS lives in style.css) ---------- */
   function injectDynamicStyles() {
     if (document.getElementById('aksDynamicStyles')) return;
     var style = document.createElement('style');
     style.id = 'aksDynamicStyles';
     style.textContent = ''
-      + '.aks-about-grid{display:grid;grid-template-columns:1.25fr 0.85fr;gap:42px;align-items:center;}'
-      + '.aks-about-copy p{color:rgba(241,245,249,0.78);line-height:1.75;margin:0 0 16px;font-size:0.98rem;}'
-      + '.aks-about-highlights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:26px;}'
-      + '.aks-highlight-box{background:rgba(255,255,255,0.03);border:1px solid rgba(212,175,55,0.22);border-radius:16px;padding:16px;}'
-      + '.aks-highlight-box strong{display:block;color:#f3d27a;font-size:0.96rem;margin-bottom:5px;}'
-      + '.aks-highlight-box span{display:block;color:rgba(241,245,249,0.72);font-size:0.84rem;line-height:1.5;}'
-      + '.aks-about-visual{display:flex;align-items:center;justify-content:center;padding:34px;border-radius:24px;background:radial-gradient(circle at center,rgba(212,175,55,0.14),rgba(255,255,255,0.02));border:1px solid rgba(212,175,55,0.22);}'
-      + '.aks-about-visual img{width:100%;max-width:300px;height:auto;object-fit:contain;border-radius:18px;filter:drop-shadow(0 18px 34px rgba(0,0,0,0.45));}'
-      + '.aks-team-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:26px;margin-top:10px;}'
-      + '.aks-team-card{flex:1 1 280px;max-width:360px;background:rgba(255,255,255,0.03);border:1px solid rgba(212,175,55,0.24);border-radius:22px;padding:28px 24px;text-align:center;transition:transform .25s ease,border-color .25s ease;}'
-      + '.aks-team-card:hover{transform:translateY(-4px);border-color:rgba(243,210,122,0.55);}'
-      + '.aks-team-avatar{width:118px;height:118px;margin:0 auto 18px;border-radius:50%;padding:4px;background:linear-gradient(135deg,#f6de98,#b8862b);box-shadow:0 10px 26px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;}'
-      + '.aks-team-avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:top center;display:block;background:#0d1118;}'
-      + '.aks-team-initials{width:100%;height:100%;border-radius:50%;background:#0d1118;color:#f3d27a;font-size:2rem;font-weight:800;display:flex;align-items:center;justify-content:center;letter-spacing:1px;}'
-      + '.aks-team-role{display:inline-block;font-size:0.72rem;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#f3d27a;margin-bottom:8px;}'
-      + '.aks-team-card h3{margin:0 0 10px;font-size:1.35rem;color:#fff;}'
-      + '.aks-team-card p{margin:0 0 18px;color:rgba(241,245,249,0.74);font-size:0.92rem;line-height:1.65;}'
-      + '.aks-team-btn{display:inline-flex;align-items:center;justify-content:center;padding:9px 22px;border-radius:999px;border:1px solid rgba(212,175,55,0.55);color:#f3d27a;font-weight:600;font-size:0.86rem;text-decoration:none;transition:background .2s ease,color .2s ease;}'
-      + '.aks-team-btn:hover{background:#d4af37;color:#0b0d12;}'
-      /* Clean 2-Column Venture Portals Card Grid in Footer */
-      + '.aks-footer-portal-grid{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;list-style:none !important;padding:0 !important;margin:12px 0 0 !important;}'
-      + '.aks-footer-portal-grid li{margin:0 !important;padding:0 !important;list-style:none !important;min-width:0;}'
-      + '.aks-portal-card{display:flex !important;flex-direction:column;justify-content:space-between;gap:7px;padding:12px 12px 11px;border-radius:14px;background:linear-gradient(160deg,rgba(255,255,255,0.045),rgba(255,255,255,0.015));border:1px solid rgba(212,175,55,0.22);text-decoration:none !important;transition:transform .2s ease,border-color .2s ease,background .2s ease,box-shadow .2s ease;height:100%;min-width:0;box-sizing:border-box;}'
-      + '.aks-portal-card:hover{transform:translateY(-2px);border-color:rgba(243,210,122,0.62);background:rgba(212,175,55,0.09);box-shadow:0 8px 20px rgba(0,0,0,0.32);}'
-      + '.aks-portal-top{display:flex;align-items:center;gap:7px;min-width:0;}'
-      + '.aks-portal-ico{width:17px;height:17px;color:#e7c56b;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;}'
-      + '.aks-portal-ico svg{width:17px;height:17px;display:block;}'
-      + '.aks-portal-name{color:#f8fafc;font-weight:800;font-size:0.83rem;letter-spacing:0.7px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
-      + '.aks-portal-bottom{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;}'
-      + '.aks-portal-sub{color:rgba(226,232,240,0.68);font-size:0.74rem;font-weight:500;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
-      + '.aks-portal-arrow{color:#d4af37;font-size:0.82rem;font-weight:700;flex-shrink:0;transition:transform .2s ease;}'
-      + '.aks-portal-card:hover .aks-portal-arrow{transform:translateX(3px);}'
-      /* Contact Social Pills */
-      + '.aks-social-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;}'
-      + '.aks-social-pill{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,0.04);border:1px solid rgba(212,175,55,0.28);color:#f3d27a;font-size:0.82rem;font-weight:600;text-decoration:none;transition:all .2s ease;}'
-      + '.aks-social-pill svg{width:15px;height:15px;flex-shrink:0;}'
-      + '.aks-social-pill:hover{background:rgba(212,175,55,0.16);border-color:#f3d27a;transform:translateY(-2px);}'
-      /* Footer Bottom Connect With Us Bar */
-      + '.aks-footer-connect{margin-top:20px;padding:22px 0 8px;border-top:1px solid rgba(212,175,55,0.2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;}'
-      + '.aks-footer-connect-title{font-size:0.74rem;font-weight:800;letter-spacing:2.4px;text-transform:uppercase;color:#f3d27a;}'
-      + '.aks-footer-social-icons{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;}'
-      + '.aks-social-icon{width:42px;height:42px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.04);border:1px solid rgba(212,175,55,0.38);color:#f3d27a;text-decoration:none;transition:transform .2s ease,background .2s ease,border-color .2s ease,color .2s ease,box-shadow .2s ease;}'
-      + '.aks-social-icon svg{width:19px;height:19px;display:block;}'
-      + '.aks-social-icon:hover{background:linear-gradient(135deg,#f6de98,#c89b3c);color:#090b10;border-color:#f6de98;transform:translateY(-3px);box-shadow:0 8px 20px rgba(212,175,55,0.32);}'
-      + '.aks-social-icon.is-pending{opacity:0.46;border-style:dashed;}'
-      + '.aks-social-icon.is-pending:hover{opacity:0.9;}'
-      /* Draggable Floating "Ask Aksa" AI Help Button + Chat Drawer */
       + '.aks-ai-fab{position:fixed;right:16px;bottom:18px;z-index:9990;display:inline-flex;align-items:center;gap:8px;height:52px;padding:0 18px 0 14px;border-radius:999px;border:1px solid rgba(246,222,152,0.82);background:linear-gradient(135deg,#f6de98 0%,#d4af37 55%,#b8862b 100%);color:#090b10;font-family:"Plus Jakarta Sans",system-ui,sans-serif;font-weight:800;font-size:0.86rem;letter-spacing:0.25px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;box-shadow:0 12px 30px rgba(0,0,0,0.55),0 0 0 0 rgba(212,175,55,0.45);animation:aksAiBob 3.2s ease-in-out infinite,aksAiPulse 2.8s infinite;transition:box-shadow .2s ease,filter .2s ease;}'
       + '.aks-ai-fab:hover{filter:brightness(1.04);box-shadow:0 16px 36px rgba(212,175,55,0.38);}'
       + '.aks-ai-fab.is-dragging{cursor:grabbing;animation:none;transform:scale(1.05);box-shadow:0 18px 40px rgba(212,175,55,0.45);transition:none;}'
@@ -243,7 +262,7 @@
       + '.aks-ai-fab-dot{position:absolute;top:2px;right:4px;width:11px;height:11px;border-radius:50%;background:#22c55e;border:2px solid #090b10;}'
       + '@keyframes aksAiBob{0%,100%{transform:translateY(0);}50%{transform:translateY(-5px);}}'
       + '@keyframes aksAiPulse{0%{box-shadow:0 12px 30px rgba(0,0,0,0.55),0 0 0 0 rgba(212,175,55,0.45);}70%{box-shadow:0 12px 30px rgba(0,0,0,0.55),0 0 0 13px rgba(212,175,55,0);}100%{box-shadow:0 12px 30px rgba(0,0,0,0.55),0 0 0 0 rgba(212,175,55,0);}}'
-      + '.aks-ai-panel{position:fixed;right:16px;bottom:80px;z-index:9995;width:min(365px,calc(100vw - 24px));max-height:min(540px,calc(100vh - 106px));background:#0b101b;border:1px solid rgba(212,175,55,0.38);border-radius:20px;box-shadow:0 24px 64px rgba(0,0,0,0.78);display:none;flex-direction:column;overflow:hidden;font-family:"Plus Jakarta Sans",system-ui,sans-serif;}'
+      + '.aks-ai-panel{position:fixed;right:16px;bottom:80px;z-index:9995;width:min(365px,calc(100vw - 24px));max-height:min(540px,calc(100vh - 106px));max-height:min(540px,calc(100dvh - 106px));background:#0b101b;border:1px solid rgba(212,175,55,0.38);border-radius:20px;box-shadow:0 24px 64px rgba(0,0,0,0.78);display:none;flex-direction:column;overflow:hidden;font-family:"Plus Jakarta Sans",system-ui,sans-serif;}'
       + '.aks-ai-panel.open{display:flex;animation:aksAiPop .2s ease-out;}'
       + '@keyframes aksAiPop{from{opacity:0;transform:translateY(12px) scale(0.97);}to{opacity:1;transform:translateY(0) scale(1);}}'
       + '.aks-ai-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 15px;background:linear-gradient(135deg,#131b2c,#0d1320);border-bottom:1px solid rgba(212,175,55,0.22);}'
@@ -276,9 +295,8 @@
       + '.aks-ai-input:focus{border-color:#d4af37;}'
       + '.aks-ai-send{width:38px;height:38px;border-radius:50%;border:none;background:linear-gradient(135deg,#f6de98,#c89b3c);color:#090b10;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;}'
       + '.aks-ai-send:hover{filter:brightness(1.06);}'
-      + '@media (max-width:860px){.aks-about-grid{grid-template-columns:1fr;gap:28px;}.aks-about-highlights{grid-template-columns:1fr;}}'
       + '@media (max-width:480px){.aks-ai-fab{height:48px;padding:0 15px 0 12px;font-size:0.82rem;}.aks-ai-panel{right:12px;bottom:74px;}}'
-      + '@media (max-width:330px){.aks-footer-portal-grid{grid-template-columns:1fr;}}';
+      + '@media (prefers-reduced-motion:reduce){.aks-ai-fab{animation:none !important;}.aks-ai-panel.open{animation:none !important;}}';
     document.head.appendChild(style);
   }
 
@@ -319,27 +337,51 @@
     yearEl.textContent = new Date().getFullYear();
   }
 
-  /* ---------- 4. Filter tabs (delegated) ---------- */
+  /* ---------- 4. Filter tabs (delegated) + Escape key accessibility ---------- */
+  function applyVentureFilter(filterKey) {
+    var filter = String(filterKey || 'all').toLowerCase();
+    activeVentureFilter = filter;
+    if (filterBar) {
+      filterBar.querySelectorAll('.filter-btn').forEach(function (b) {
+        var isMatch = String(b.getAttribute('data-filter') || 'all').toLowerCase() === filter;
+        b.classList.toggle('active', isMatch);
+        b.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+      });
+    }
+    document.querySelectorAll('#ventureGrid .venture-card').forEach(function (card) {
+      var cat = String(card.getAttribute('data-category') || '').toLowerCase();
+      if (filter === 'all' || cat === filter) {
+        card.classList.remove('hidden-card');
+        card.classList.add('visible');
+      } else {
+        card.classList.add('hidden-card');
+      }
+    });
+  }
+
   var filterBar = document.querySelector('.filter-bar');
   if (filterBar) {
     filterBar.addEventListener('click', function (e) {
       var btn = e.target.closest('.filter-btn');
       if (!btn) return;
-      var filter = String(btn.getAttribute('data-filter') || 'all').toLowerCase();
-      filterBar.querySelectorAll('.filter-btn').forEach(function (b) {
-        b.classList.toggle('active', b === btn);
-      });
-      document.querySelectorAll('#ventureGrid .venture-card').forEach(function (card) {
-        var cat = String(card.getAttribute('data-category') || '').toLowerCase();
-        if (filter === 'all' || cat === filter) {
-          card.classList.remove('hidden-card');
-          card.classList.add('visible');
-        } else {
-          card.classList.add('hidden-card');
-        }
-      });
+      applyVentureFilter(btn.getAttribute('data-filter') || 'all');
     });
   }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (navMenu && navMenu.classList.contains('open')) {
+      navMenu.classList.remove('open');
+      if (menuToggle) {
+        menuToggle.classList.remove('open');
+        menuToggle.setAttribute('aria-expanded', 'false');
+      }
+    }
+    var aiPanelEl = document.getElementById('aksAiPanel');
+    if (aiPanelEl && aiPanelEl.classList.contains('open')) {
+      aiPanelEl.classList.remove('open');
+    }
+  });
 
   /* ---------- 5. Quick enquire buttons (delegated) ---------- */
   var ventureGridEl = document.getElementById('ventureGrid');
@@ -392,7 +434,8 @@
         + '*Venture:* ' + encodeURIComponent(brand) + '%0A'
         + '*Enquiry:* ' + encodeURIComponent(msg);
 
-      window.open('https://wa.me/' + currentWhatsapp + '?text=' + text, '_blank', 'noopener');
+      var targetWa = normalizeWhatsappNumber(currentWhatsapp) || '917804872610';
+      window.open('https://wa.me/' + targetWa + '?text=' + text, '_blank', 'noopener');
     });
   }
 
@@ -418,29 +461,39 @@
   }
 
   /* ---------- Bidirectional fallback for static images on initial HTML ---------- */
+  function tryStaticImgFallback(img) {
+    if (!img || img.onerror) return;
+    var cur = img.getAttribute('src') || '';
+    if (!img.dataset.staticFallback && cur && !/^(data:|https?:)/i.test(cur)) {
+      img.dataset.staticFallback = '1';
+      if (cur.indexOf('assets/') === 0) {
+        img.src = cur.replace(/^assets\//, '');
+      } else {
+        img.src = 'assets/' + cur;
+      }
+    }
+  }
+
   document.querySelectorAll('img[src]').forEach(function (img) {
     img.addEventListener('error', function () {
-      var cur = img.getAttribute('src') || '';
-      if (!img.dataset.staticFallback && !/^(data:|https?:)/i.test(cur)) {
-        img.dataset.staticFallback = '1';
-        if (cur.indexOf('assets/') === 0) {
-          img.src = cur.replace(/^assets\//, '');
-        } else {
-          img.src = 'assets/' + cur;
-        }
-      }
+      tryStaticImgFallback(img);
     });
+    if (img.complete && img.naturalWidth === 0) {
+      tryStaticImgFallback(img);
+    }
   });
 
   /* ---------- 8. Social Helpers (Contact Pills + Bottom Footer Logos) ---------- */
   function buildContactSocialRow(socials) {
     if (!socials || typeof socials !== 'object') return '';
     var linksHtml = SOCIAL_PLATFORMS
-      .filter(function (item) { return socials[item.key] && String(socials[item.key]).trim(); })
       .map(function (item) {
-        var href = normalizeUrl(socials[item.key]);
+        var raw = socials[item.key] ? String(socials[item.key]).trim() : '';
+        var href = raw ? normalizeUrl(raw, '') : '';
+        if (!href || !/^https?:/i.test(href)) return '';
         return '<a class="aks-social-pill" href="' + esc(href) + '" target="_blank" rel="noopener">' + item.svg + '<span>' + esc(item.label) + '</span></a>';
       })
+      .filter(Boolean)
       .join('');
     return linksHtml ? '<div class="aks-social-row">' + linksHtml + '</div>' : '';
   }
@@ -462,11 +515,11 @@
     var s = (socials && typeof socials === 'object') ? socials : {};
     var html = SOCIAL_PLATFORMS.map(function (item) {
       var raw = s[item.key] ? String(s[item.key]).trim() : '';
-      if (!raw) {
+      var href = raw ? normalizeUrl(raw, '') : '';
+      if (!href || !/^https?:/i.test(href)) {
         if (hideEmpty) return '';
         return '<a class="aks-social-icon is-pending" href="#connect" aria-label="' + esc(item.label) + '" title="' + esc(item.label) + ' (Coming Soon)">' + item.svg + '</a>';
       }
-      var href = normalizeUrl(raw);
       return '<a class="aks-social-icon" href="' + esc(href) + '" target="_blank" rel="noopener" aria-label="' + esc(item.label) + '" title="' + esc(item.label) + '">' + item.svg + '</a>';
     }).join('');
 
@@ -480,6 +533,7 @@
 
   /* ---------- 9. Free Draggable Floating AI Assistant ("Ask Aksa") ---------- */
   var aiWidgetInitialized = false;
+  var hasUserInteracted = false;
   var FAB_POS_KEY = 'aks_aksa_fab_pos_v1';
   var aiConfig = {
     enabled: true,
@@ -489,8 +543,9 @@
   };
 
   function getActiveVentures() {
-    if (currentSiteData && Array.isArray(currentSiteData.ventures) && currentSiteData.ventures.length) {
-      return currentSiteData.ventures;
+    if (currentSiteData && Array.isArray(currentSiteData.ventures)) {
+      var filtered = currentSiteData.ventures.filter(isPlainObj);
+      if (filtered.length) return filtered;
     }
     return [
       { name: 'SOLVIA', tag: 'DIGITAL • FINANCIAL • TRAVEL • ALL SERVICES', shortTag: 'Digital & Travel', parent: 'By AKS ENTERPRISES (Main Shop)', category: 'all-services', description: 'Main physical service center in Govindgarh, Rewa for MPOnline, CSC, digital documentation, AEPS banking, financial assistance, and travel bookings.', link: 'https://aksempires.github.io/Solvia/' },
@@ -526,7 +581,8 @@
 
     function ventureResponse(v, extraNote) {
       var actions = [];
-      if (v.link) actions.push({ label: 'Visit ' + v.name + ' Portal', href: normalizeUrl(v.link) });
+      var safeLink = v.link ? normalizeUrl(v.link, '') : '';
+      if (safeLink) actions.push({ label: 'Visit ' + v.name + ' Portal', href: safeLink });
       actions.push(waBtn('WhatsApp for ' + v.name, 'Hello AKS Empire, mujhe ' + v.name + ' ki service ke baare me jankari chahiye.'));
       return {
         html: '<strong>' + esc(v.name) + '</strong>'
@@ -591,14 +647,19 @@
 
     /* 8. Contact / Phone / Email / Location / Partner */
     if (/(contact|phone|mobile|number|call|whatsapp|email|gmail|mail|address|location|kaha|kahan|office|partner|franchise|attach|driver|founder|owner|atul|team)/i.test(ql)) {
+      var leadMember = (currentSiteData && currentSiteData.team && Array.isArray(currentSiteData.team.members) && currentSiteData.team.members.length)
+        ? currentSiteData.team.members[0]
+        : null;
+      var leadRole = (leadMember && leadMember.role) ? leadMember.role : 'Founder & MD';
+      var leadName = (leadMember && leadMember.name) ? leadMember.name : 'Atul Singh';
       return {
         html: '<strong>AKS Empire Corporate Desk</strong><br>'
           + 'Phone / WhatsApp: <strong>' + esc(phone) + '</strong><br>'
           + 'Official Email: <strong>' + esc(email) + '</strong><br>'
           + 'Headquarters: <strong>' + esc(office) + '</strong><br>'
-          + 'Founder &amp; MD: <strong>Atul Singh</strong>',
+          + esc(leadRole) + ': <strong>' + esc(leadName) + '</strong>',
         actions: [
-          { label: 'Call Now', href: 'tel:+' + currentWhatsapp },
+          { label: 'Call Now', href: 'tel:+' + (normalizeWhatsappNumber(currentWhatsapp) || '917804872610') },
           waBtn('Message on WhatsApp', 'Hello AKS Empire, mujhe aapse connect karna hai: ' + q)
         ]
       };
@@ -642,15 +703,16 @@
     };
   }
 
-  function appendAiMessage(role, htmlContent, actions) {
+  function appendAiMessage(role, htmlContent, actions, isWelcome) {
     var box = document.getElementById('aksAiMessages');
     if (!box) return;
     var msgEl = document.createElement('div');
     msgEl.className = 'aks-ai-msg ' + role;
+    if (isWelcome) msgEl.setAttribute('data-aks-welcome', '1');
     var inner = '<div>' + htmlContent + '</div>';
     if (Array.isArray(actions) && actions.length) {
       inner += '<div class="aks-ai-actions">' + actions.map(function (a) {
-        var href = a.href || '#connect';
+        var href = normalizeUrl(a.href || '#connect', '#connect');
         var isExt = /^https?:/i.test(href);
         var cls = 'aks-ai-action-link' + (a.isWa ? ' wa' : '');
         return '<a class="' + cls + '" href="' + esc(href) + '"' + (isExt ? ' target="_blank" rel="noopener"' : '') + '>' + esc(a.label) + '</a>';
@@ -786,17 +848,74 @@
       }
     }
 
+    function positionAiPanel() {
+      if (!panel.classList.contains('open')) return;
+      var pad = 12;
+      var vv = window.visualViewport;
+      var vpW = vv ? vv.width : window.innerWidth;
+      var vpH = vv ? vv.height : window.innerHeight;
+      var fabRect = fab.getBoundingClientRect();
+      var pw = Math.min(365, Math.max(240, vpW - pad * 2));
+
+      var left = fabRect.right - pw;
+      if (left < pad) left = fabRect.left;
+      left = Math.min(Math.max(pad, left), Math.max(pad, vpW - pw - pad));
+
+      var spaceAbove = fabRect.top - pad - 10;
+      var spaceBelow = vpH - fabRect.bottom - pad - 10;
+
+      panel.style.left = Math.round(left) + 'px';
+      panel.style.right = 'auto';
+
+      if (spaceAbove >= 260 || spaceAbove >= spaceBelow) {
+        // Anchor above FAB using bottom so panel grows UPWARD as messages arrive, never pushing input off-screen
+        var maxHAbove = Math.min(540, Math.max(220, spaceAbove));
+        var bottomOffset = Math.max(pad, Math.round(window.innerHeight - fabRect.top + 10));
+        if (window.innerHeight - bottomOffset - pad < 220) {
+          bottomOffset = pad;
+          maxHAbove = Math.min(540, Math.max(200, vpH - pad * 2));
+        }
+        panel.style.maxHeight = Math.round(maxHAbove) + 'px';
+        panel.style.bottom = bottomOffset + 'px';
+        panel.style.top = 'auto';
+      } else {
+        // Anchor below FAB using top when FAB is near top edge
+        var topOffset = Math.max(pad, Math.round(fabRect.bottom + 10));
+        var maxHBelow = Math.min(540, Math.max(220, vpH - topOffset - pad));
+        panel.style.maxHeight = Math.round(maxHBelow) + 'px';
+        panel.style.top = topOffset + 'px';
+        panel.style.bottom = 'auto';
+      }
+    }
+
+    var activePointerId = null;
+
+    function finishPointerDrag(e) {
+      if (activePointerId !== null && e && e.pointerId === activePointerId) {
+        if (fab.releasePointerCapture) {
+          try { fab.releasePointerCapture(activePointerId); } catch (err) {}
+        }
+        activePointerId = null;
+      }
+      onDragEnd();
+      if (panel.classList.contains('open')) positionAiPanel();
+    }
+
     if (window.PointerEvent) {
       fab.addEventListener('pointerdown', function (e) {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
+        activePointerId = e.pointerId;
+        if (fab.setPointerCapture) {
+          try { fab.setPointerCapture(e.pointerId); } catch (err) {}
+        }
         onDragStart(e.clientX, e.clientY);
       });
       window.addEventListener('pointermove', function (e) {
         if (!isDragging) return;
         onDragMove(e.clientX, e.clientY);
       }, { passive: true });
-      window.addEventListener('pointerup', onDragEnd);
-      window.addEventListener('pointercancel', onDragEnd);
+      window.addEventListener('pointerup', finishPointerDrag);
+      window.addEventListener('pointercancel', finishPointerDrag);
     } else {
       fab.addEventListener('touchstart', function (e) {
         if (!e.touches || !e.touches[0]) return;
@@ -806,7 +925,10 @@
         if (!isDragging || !e.touches || !e.touches[0]) return;
         onDragMove(e.touches[0].clientX, e.touches[0].clientY);
       }, { passive: true });
-      window.addEventListener('touchend', onDragEnd);
+      window.addEventListener('touchend', function () {
+        onDragEnd();
+        if (panel.classList.contains('open')) positionAiPanel();
+      });
       fab.addEventListener('mousedown', function (e) {
         if (e.button !== 0) return;
         onDragStart(e.clientX, e.clientY);
@@ -815,24 +937,35 @@
         if (!isDragging) return;
         onDragMove(e.clientX, e.clientY);
       });
-      window.addEventListener('mouseup', onDragEnd);
+      window.addEventListener('mouseup', function () {
+        onDragEnd();
+        if (panel.classList.contains('open')) positionAiPanel();
+      });
     }
 
-    window.addEventListener('resize', function () {
+    function onViewportChange() {
       if (fab.style.left && fab.style.top && fab.style.left !== 'auto') {
         setFabPosition(parseFloat(fab.style.left), parseFloat(fab.style.top));
       }
-    });
+      if (panel.classList.contains('open')) positionAiPanel();
+    }
+
+    window.addEventListener('resize', onViewportChange);
+    if (window.visualViewport && window.visualViewport.addEventListener) {
+      window.visualViewport.addEventListener('resize', onViewportChange);
+    }
 
     function resetChat() {
+      hasUserInteracted = false;
       var box = document.getElementById('aksAiMessages');
       if (box) box.innerHTML = '';
-      appendAiMessage('bot', esc(aiConfig.welcome));
+      appendAiMessage('bot', esc(aiConfig.welcome), null, true);
     }
 
     function handleUserQuestion(text) {
       var clean = String(text || '').trim();
       if (!clean) return;
+      hasUserInteracted = true;
       appendAiMessage('user', esc(clean));
       var reply = generateAiReply(clean);
       setTimeout(function () {
@@ -846,6 +979,7 @@
       if (suppressClick) return;
       var isOpen = panel.classList.toggle('open');
       if (isOpen) {
+        positionAiPanel();
         var inp = document.getElementById('aksAiInput');
         if (inp) setTimeout(function () { inp.focus(); }, 120);
       }
@@ -892,6 +1026,10 @@
     if (title) title.textContent = aiConfig.name || 'Aksa — AKS AI';
     if (fab) fab.style.display = aiConfig.enabled === false ? 'none' : 'inline-flex';
     if (panel && aiConfig.enabled === false) panel.classList.remove('open');
+    if (!hasUserInteracted) {
+      var welcomeBubble = document.querySelector('#aksAiMessages [data-aks-welcome="1"] > div');
+      if (welcomeBubble) welcomeBubble.innerHTML = esc(aiConfig.welcome);
+    }
   }
 
   /* Mount Draggable "Ask Aksa" Widget immediately on load */
@@ -903,8 +1041,11 @@
     currentSiteData = data;
     injectDynamicStyles();
 
-    var aboutActive = !!(data.about && data.about.enabled !== false);
-    var teamActive = !!(data.team && data.team.enabled !== false && Array.isArray(data.team.members) && data.team.members.length);
+    var safeTeamMembers = (isPlainObj(data.team) && Array.isArray(data.team.members))
+      ? data.team.members.filter(isPlainObj)
+      : [];
+    var aboutActive = !!(isPlainObj(data.about) && data.about.enabled !== false);
+    var teamActive = !!(isPlainObj(data.team) && data.team.enabled !== false && safeTeamMembers.length);
 
     /* A. Brand Identity (SEO document.title is intentionally preserved from index.html) */
     if (data.brand) {
@@ -923,7 +1064,7 @@
       var navCta = document.querySelector('.nav-cta');
       if (navCta) {
         if (b.headerCtaText) navCta.textContent = b.headerCtaText;
-        if (b.headerCtaLink) navCta.setAttribute('href', normalizeUrl(b.headerCtaLink));
+        if (b.headerCtaLink) navCta.setAttribute('href', normalizeUrl(b.headerCtaLink, '#connect'));
       }
     }
 
@@ -937,24 +1078,25 @@
         return true;
       });
       if (navMenu && visibleMenu.length) {
-        var ctaHref = (data.brand && data.brand.headerCtaLink) ? normalizeUrl(data.brand.headerCtaLink) : '#connect';
+        var ctaHref = (data.brand && data.brand.headerCtaLink) ? normalizeUrl(data.brand.headerCtaLink, '#connect') : '#connect';
         var ctaText = (data.brand && data.brand.headerCtaText) ? data.brand.headerCtaText : 'Partner With Us';
         navMenu.innerHTML = visibleMenu.map(function (m) {
-          var linkHref = normalizeUrl(m.href || '#top');
+          var linkHref = normalizeUrl(m.href || '#top', '#top');
           var isExt = /^https?:/i.test(linkHref);
           return '<a href="' + esc(linkHref) + '"' + (isExt ? ' target="_blank" rel="noopener"' : '') + '>' + esc(m.label) + '</a>';
         }).join('') + '<a class="nav-mobile-cta" href="' + esc(ctaHref) + '">' + esc(ctaText) + '</a>';
       }
-      var footerCols = document.querySelectorAll('.site-footer .footer-col');
-      if (footerCols.length >= 2 && visibleMenu.length) {
-        var navList = footerCols[1].querySelector('ul');
-        if (navList) {
-          navList.innerHTML = visibleMenu.map(function (m) {
-            var linkHref = normalizeUrl(m.href || '#top');
-            var isExt = /^https?:/i.test(linkHref);
-            return '<li><a href="' + esc(linkHref) + '"' + (isExt ? ' target="_blank" rel="noopener"' : '') + '>' + esc(m.label) + '</a></li>';
-          }).join('');
-        }
+      var navList = document.getElementById('footerNavList');
+      if (!navList) {
+        var footerCols = document.querySelectorAll('.site-footer .footer-col');
+        if (footerCols.length >= 2) navList = footerCols[1].querySelector('ul');
+      }
+      if (navList && visibleMenu.length) {
+        navList.innerHTML = visibleMenu.map(function (m) {
+          var linkHref = normalizeUrl(m.href || '#top', '#top');
+          var isExt = /^https?:/i.test(linkHref);
+          return '<li><a href="' + esc(linkHref) + '"' + (isExt ? ' target="_blank" rel="noopener"' : '') + '>' + esc(m.label) + '</a></li>';
+        }).join('');
       }
     }
 
@@ -978,13 +1120,13 @@
       var btnPrimary = document.querySelector('.hero-btn-primary');
       if (btnPrimary) {
         if (h.primaryBtnText) btnPrimary.textContent = h.primaryBtnText;
-        if (h.primaryBtnLink) btnPrimary.setAttribute('href', normalizeUrl(h.primaryBtnLink));
+        if (h.primaryBtnLink) btnPrimary.setAttribute('href', normalizeUrl(h.primaryBtnLink, '#brands'));
       }
       var btnGhost = document.querySelector('.hero-btn-ghost');
       if (btnGhost) {
         if (h.secondaryBtnText) btnGhost.textContent = h.secondaryBtnText;
         if (h.secondaryBtnLink) {
-          var secHref = normalizeUrl(h.secondaryBtnLink);
+          var secHref = normalizeUrl(h.secondaryBtnLink, '#about');
           btnGhost.setAttribute('href', (secHref === '#about' && !aboutActive) ? '#standard' : secHref);
         }
       }
@@ -1003,8 +1145,9 @@
         existingAbout.className = 'section about-section';
         brandsSec.parentNode.insertBefore(existingAbout, brandsSec);
       }
-      var highlightsHtml = Array.isArray(ab.highlights) && ab.highlights.length
-        ? '<div class="aks-about-highlights">' + ab.highlights.map(function (hl) {
+      var safeHighlights = Array.isArray(ab.highlights) ? ab.highlights.filter(isPlainObj) : [];
+      var highlightsHtml = safeHighlights.length
+        ? '<div class="aks-about-highlights">' + safeHighlights.map(function (hl) {
             return '<div class="aks-highlight-box"><strong>' + esc(hl.title) + '</strong><span>' + esc(hl.text) + '</span></div>';
           }).join('') + '</div>'
         : '';
@@ -1044,37 +1187,43 @@
       if (vd && vs.description) vd.textContent = vs.description;
     }
 
-    if (Array.isArray(data.ventures) && data.ventures.length) {
+    var safeVentures = Array.isArray(data.ventures) ? safeVentures.filter(isPlainObj) : [];
+    if (safeVentures.length) {
       var tickerTrack = document.querySelector('.ticker-track');
       if (tickerTrack) {
-        var tickerItems = data.ventures.map(function (v) {
+        var tickerItems = safeVentures.map(function (v) {
           var label = v.name + (v.tag ? ' — ' + v.tag : '');
           return '<span>' + esc(label.toUpperCase()) + '</span><i>✦</i>';
         }).join('');
         tickerTrack.innerHTML = tickerItems + tickerItems;
       }
 
+      var nextFilter = activeVentureFilter || 'all';
       if (filterBar) {
         var seenCats = [];
-        data.ventures.forEach(function (v) {
+        safeVentures.forEach(function (v) {
           var c = String(v.category || 'all-services').toLowerCase().trim();
           if (c && seenCats.indexOf(c) === -1) seenCats.push(c);
         });
-        filterBar.innerHTML = '<button class="filter-btn active" type="button" data-filter="all">All Ventures</button>'
+        if (nextFilter !== 'all' && seenCats.indexOf(nextFilter) === -1) {
+          nextFilter = 'all';
+        }
+        filterBar.innerHTML = '<button class="filter-btn' + (nextFilter === 'all' ? ' active' : '') + '" type="button" role="tab" aria-selected="' + (nextFilter === 'all' ? 'true' : 'false') + '" data-filter="all">All Ventures</button>'
           + seenCats.map(function (c) {
-              return '<button class="filter-btn" type="button" data-filter="' + esc(c) + '">' + esc(getCategoryLabel(c)) + '</button>';
+              var isSel = nextFilter === c;
+              return '<button class="filter-btn' + (isSel ? ' active' : '') + '" type="button" role="tab" aria-selected="' + (isSel ? 'true' : 'false') + '" data-filter="' + esc(c) + '">' + esc(getCategoryLabel(c)) + '</button>';
             }).join('');
       }
 
       if (ventureGridEl) {
-        ventureGridEl.innerHTML = data.ventures.map(function (v, idx) {
+        ventureGridEl.innerHTML = safeVentures.map(function (v, idx) {
           var cat = String(v.category || 'all-services').toLowerCase().trim();
           var boxCls = v.boxTheme === 'dark' ? 'card-logo-box logo-box-dark' : 'card-logo-box';
           var chipsHtml = Array.isArray(v.chips) && v.chips.length
             ? '<div class="card-chips">' + v.chips.map(function (ch) { return '<span>' + esc(ch) + '</span>'; }).join('') + '</div>'
             : '';
           var brandLabel = v.name + (v.tag ? ' (' + v.tag + ')' : '');
-          var linkUrl = normalizeUrl(v.link || '#connect');
+          var linkUrl = normalizeUrl(v.link || '#connect', '#connect');
           var isExternal = /^https?:/i.test(linkUrl);
 
           return ''
@@ -1096,7 +1245,7 @@
             + '</article>';
         }).join('');
 
-        data.ventures.forEach(function (v, idx) {
+        safeVentures.forEach(function (v, idx) {
           var img = ventureGridEl.querySelector('img[data-venture-idx="' + idx + '"]');
           var isKreon = String(v.name || '').toLowerCase().indexOf('kreon') !== -1;
           var fallbackHtml = isKreon
@@ -1104,13 +1253,14 @@
             : '<div style="font-weight:800;letter-spacing:2px;font-size:1.2rem;color:#c89b3c;">' + esc(v.name || 'AKS') + '</div>';
           setImgWithFallback(img, v.logo || '', fallbackHtml);
         });
+        applyVentureFilter(nextFilter);
       }
 
       var brandSelect = document.getElementById('enqBrand');
       if (brandSelect) {
         var house = (data.brand && data.brand.name) || 'AKS EMPIRE';
         var optionsHtml = '<option value="' + esc(house + ' (Partnership / General)') + '">' + esc(house) + ' — Partnership / General</option>';
-        optionsHtml += data.ventures.map(function (v) {
+        optionsHtml += safeVentures.map(function (v) {
           var val = v.name + (v.tag ? ' (' + v.tag + ')' : '');
           var txt = v.name + (v.tag ? ' — ' + v.tag : '');
           return '<option value="' + esc(val) + '">' + esc(txt) + '</option>';
@@ -1118,24 +1268,25 @@
         brandSelect.innerHTML = optionsHtml;
       }
 
-      var fCols = document.querySelectorAll('.site-footer .footer-col');
-      if (fCols.length >= 1) {
-        var portalUl = fCols[0].querySelector('ul');
-        if (portalUl) {
-          portalUl.classList.add('aks-footer-portal-grid');
-          portalUl.innerHTML = data.ventures.map(function (v) {
-            var linkUrl = normalizeUrl(v.link || '#brands');
-            var isExt = /^https?:/i.test(linkUrl);
-            var meta = getPortalShortMeta(v);
-            return ''
-              + '<li>'
-              + '<a class="aks-portal-card" href="' + esc(linkUrl) + '"' + (isExt ? ' target="_blank" rel="noopener"' : '') + '>'
-              + '<div class="aks-portal-top"><span class="aks-portal-ico">' + meta.icon + '</span><span class="aks-portal-name">' + esc(v.name || 'VENTURE') + '</span></div>'
-              + '<div class="aks-portal-bottom"><span class="aks-portal-sub">' + esc(meta.sub) + '</span><span class="aks-portal-arrow" aria-hidden="true">→</span></div>'
-              + '</a>'
-              + '</li>';
-          }).join('');
-        }
+      var portalUl = document.getElementById('footerPortalsList');
+      if (!portalUl) {
+        var fCols = document.querySelectorAll('.site-footer .footer-col');
+        if (fCols.length >= 1) portalUl = fCols[0].querySelector('ul');
+      }
+      if (portalUl) {
+        portalUl.classList.add('aks-footer-portal-grid');
+        portalUl.innerHTML = safeVentures.map(function (v) {
+          var linkUrl = normalizeUrl(v.link || '#brands', '#brands');
+          var isExt = /^https?:/i.test(linkUrl);
+          var meta = getPortalShortMeta(v);
+          return ''
+            + '<li>'
+            + '<a class="aks-portal-card" href="' + esc(linkUrl) + '"' + (isExt ? ' target="_blank" rel="noopener"' : '') + '>'
+            + '<div class="aks-portal-top"><span class="aks-portal-ico">' + meta.icon + '</span><span class="aks-portal-name">' + esc(v.name || 'VENTURE') + '</span></div>'
+            + '<div class="aks-portal-bottom"><span class="aks-portal-sub">' + esc(meta.sub) + '</span><span class="aks-portal-arrow" aria-hidden="true">→</span></div>'
+            + '</a>'
+            + '</li>';
+        }).join('');
       }
     }
 
@@ -1150,8 +1301,8 @@
         brandsSec.parentNode.insertBefore(existingTeam, brandsSec.nextSibling);
       }
 
-      var membersHtml = tm.members.map(function (m, idx) {
-        var memberLink = normalizeUrl(m.link || '');
+      var membersHtml = safeTeamMembers.map(function (m, idx) {
+        var memberLink = normalizeUrl(m.link || '', '');
         var isExt = /^https?:/i.test(memberLink);
         var btnHtml = memberLink
           ? '<a class="aks-team-btn" href="' + esc(memberLink) + '"' + (isExt ? ' target="_blank" rel="noopener"' : '') + '>' + esc(m.linkLabel || 'Connect') + '</a>'
@@ -1181,7 +1332,7 @@
         + '<div class="aks-team-grid">' + membersHtml + '</div>'
         + '</div>';
 
-      tm.members.forEach(function (m, idx) {
+      safeTeamMembers.forEach(function (m, idx) {
         if (!m.image) return;
         var img = existingTeam.querySelector('img[data-team-idx="' + idx + '"]');
         var initialsHtml = '<div class="aks-team-initials">' + esc(getInitials(m.name)) + '</div>';
@@ -1242,8 +1393,9 @@
       if (vt2 && (vis.titlePlain || vis.titleGold)) vt2.innerHTML = formatSectionTitle(vis.titlePlain, vis.titleGold);
       if (vp && vis.description) vp.textContent = vis.description;
       if (vImg && vis.image) setImgWithFallback(vImg, vis.image);
-      if (vUl && Array.isArray(vis.pillars) && vis.pillars.length) {
-        vUl.innerHTML = vis.pillars.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('');
+      var safePillars = Array.isArray(vis.pillars) ? vis.pillars.filter(function (p) { return typeof p === 'string' && p.trim(); }) : [];
+      if (vUl && safePillars.length) {
+        vUl.innerHTML = safePillars.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('');
       }
     }
 
@@ -1252,7 +1404,7 @@
     if (data.contact) {
       var c = data.contact;
       if (c.whatsapp) {
-        var cleanWa = String(c.whatsapp).replace(/\D/g, '');
+        var cleanWa = normalizeWhatsappNumber(c.whatsapp);
         if (cleanWa) currentWhatsapp = cleanWa;
       }
 
@@ -1263,20 +1415,25 @@
         if (cd && c.description) cd.textContent = c.description;
 
         var cItems = conSec.querySelectorAll('.contact-item');
-        if (cItems[0]) {
-          if (currentWhatsapp) cItems[0].setAttribute('href', 'tel:+' + currentWhatsapp);
-          var phoneStrong = cItems[0].querySelector('strong');
+        var phoneItem = document.getElementById('contactPhoneItem') || cItems[0];
+        var emailItem = document.getElementById('contactEmailItem') || cItems[1];
+        var officeItem = document.getElementById('contactOfficeItem') || cItems[2];
+
+        if (phoneItem) {
+          if (currentWhatsapp) phoneItem.setAttribute('href', 'tel:+' + currentWhatsapp);
+          var phoneStrong = phoneItem.querySelector('strong');
           if (phoneStrong && c.phoneDisplay) phoneStrong.textContent = c.phoneDisplay;
         }
-        if (cItems[1]) {
-          if (c.email) {
-            cItems[1].setAttribute('href', 'mailto:' + c.email + '?subject=AKS%20Empire%20Enquiry');
-            var emailStrong = cItems[1].querySelector('strong');
-            if (emailStrong) emailStrong.textContent = c.email;
+        if (emailItem) {
+          var safeEmail = sanitizeEmail(c.email);
+          if (safeEmail) {
+            emailItem.setAttribute('href', 'mailto:' + encodeURIComponent(safeEmail) + '?subject=AKS%20Empire%20Enquiry');
+            var emailStrong = emailItem.querySelector('strong');
+            if (emailStrong) emailStrong.textContent = safeEmail;
           }
         }
-        if (cItems[2]) {
-          var officeStrong = cItems[2].querySelector('strong');
+        if (officeItem) {
+          var officeStrong = officeItem.querySelector('strong');
           if (officeStrong && c.office) officeStrong.textContent = c.office;
         }
 
@@ -1308,17 +1465,17 @@
       renderFooterSocialBar(c.socials, !!c.hideEmptySocials);
     }
 
-    /* J. Aksa AI Settings Sync (auto-upgrades legacy "AI Help" to "Ask Aksa") */
+    /* J. Aksa AI Settings Sync */
     if (data.assistant && typeof data.assistant === 'object') {
       aiConfig.enabled = data.assistant.enabled !== false;
-      if (data.assistant.name && data.assistant.name !== 'AKS AI Assistant') {
-        aiConfig.name = data.assistant.name;
+      if (data.assistant.name && String(data.assistant.name).trim()) {
+        aiConfig.name = String(data.assistant.name).trim();
       }
-      if (data.assistant.badgeText && data.assistant.badgeText !== 'AI Help') {
-        aiConfig.badgeText = data.assistant.badgeText;
+      if (data.assistant.badgeText && String(data.assistant.badgeText).trim()) {
+        aiConfig.badgeText = String(data.assistant.badgeText).trim();
       }
-      if (data.assistant.welcome && data.assistant.welcome.indexOf('Main AKS AI Assistant hoon') === -1) {
-        aiConfig.welcome = data.assistant.welcome;
+      if (data.assistant.welcome && String(data.assistant.welcome).trim()) {
+        aiConfig.welcome = String(data.assistant.welcome).trim();
       }
       updateAiWidgetConfig();
     }

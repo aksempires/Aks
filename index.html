@@ -161,8 +161,8 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <header class="site-header" id="siteHeader">
@@ -236,6 +236,28 @@
       </div>
     </section>
 
+    <!-- ABOUT US -->
+    <section class="section about-section" id="about">
+      <div class="container">
+        <div class="aks-about-grid">
+          <div class="aks-about-copy">
+            <span class="section-kicker">ABOUT US</span>
+            <h2 class="section-title">Built With Ambition. <em>United by Vision.</em></h2>
+            <p>AKS Empire is a multi-sector parent group headquartered in Govindgarh, Rewa (Madhya Pradesh). We unite our physical service hub Solvia (by AKS Enterprises) with online ventures across technology, finance, room rentals, travel, and home services.</p>
+            <p>Every brand under our umbrella is designed to remove friction from everyday life through transparent pricing, direct communication, and reliable execution—locally in Rewa and digitally across India.</p>
+            <div class="aks-about-highlights">
+              <div class="aks-highlight-box"><strong>One Roof</strong><span>Connected multi-sector ecosystem</span></div>
+              <div class="aks-highlight-box"><strong>Clear Rates</strong><span>Zero hidden charges or guesswork</span></div>
+              <div class="aks-highlight-box"><strong>Local + Pan-India</strong><span>Rewa roots with nationwide digital reach</span></div>
+            </div>
+          </div>
+          <div class="aks-about-visual">
+            <img id="aksAboutImg" src="aks-empire-logo.png" alt="AKS EMPIRE" loading="lazy">
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- OUR BRAND FAMILY -->
     <section class="section ventures-section" id="brands">
       <div class="container">
@@ -250,13 +272,13 @@
         </div>
 
         <div class="filter-bar reveal" role="tablist" aria-label="Filter ventures by sector">
-          <button class="filter-btn active" type="button" data-filter="all">All Ventures</button>
-          <button class="filter-btn" type="button" data-filter="all-services">All Services</button>
-          <button class="filter-btn" type="button" data-filter="tech">Tech</button>
-          <button class="filter-btn" type="button" data-filter="finance">Finance</button>
-          <button class="filter-btn" type="button" data-filter="room-pg">Room Rent &amp; PG</button>
-          <button class="filter-btn" type="button" data-filter="travel">Travel</button>
-          <button class="filter-btn" type="button" data-filter="home-services">Home Services</button>
+          <button class="filter-btn active" type="button" role="tab" aria-selected="true" data-filter="all">All Ventures</button>
+          <button class="filter-btn" type="button" role="tab" aria-selected="false" data-filter="all-services">All Services</button>
+          <button class="filter-btn" type="button" role="tab" aria-selected="false" data-filter="tech">Tech</button>
+          <button class="filter-btn" type="button" role="tab" aria-selected="false" data-filter="finance">Finance</button>
+          <button class="filter-btn" type="button" role="tab" aria-selected="false" data-filter="room-pg">Room Rent &amp; PG</button>
+          <button class="filter-btn" type="button" role="tab" aria-selected="false" data-filter="travel">Travel</button>
+          <button class="filter-btn" type="button" role="tab" aria-selected="false" data-filter="home-services">Home Services</button>
         </div>
 
         <div class="venture-grid" id="ventureGrid">
@@ -402,6 +424,30 @@
       </div>
     </section>
 
+    <!-- OUR TEAM -->
+    <section class="section team-section" id="team">
+      <div class="container">
+        <div class="section-head reveal">
+          <div>
+            <span class="section-kicker">OUR TEAM</span>
+            <h2 class="section-title">The People Behind <em>AKS Empire.</em></h2>
+          </div>
+          <p class="section-desc">Committed leadership and hands-on operators focused on building reliable, customer-first services across every vertical.</p>
+        </div>
+        <div class="aks-team-grid">
+          <article class="aks-team-card">
+            <div class="aks-team-avatar">
+              <img data-team-idx="0" src="assets/atul.jpg" alt="Atul Singh" loading="lazy">
+            </div>
+            <span class="aks-team-role">FOUNDER &amp; MANAGING DIRECTOR</span>
+            <h3>Atul Singh</h3>
+            <p>Guiding the multi-sector vision, digital operations, and service excellence across all AKS Empire ventures.</p>
+            <a class="aks-team-btn" href="https://wa.me/919630115035" target="_blank" rel="noopener">Connect</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <!-- THE AKS STANDARD (BENTO GRID) -->
     <section class="section standard-section" id="standard">
       <div class="container">
@@ -484,15 +530,15 @@
           </p>
 
           <div class="contact-cards">
-            <a class="contact-item" href="tel:+917804872610">
+            <a class="contact-item" id="contactPhoneItem" href="tel:+917804872610">
               <span class="contact-label">PHONE &amp; WHATSAPP</span>
               <strong>+91 78048 72610</strong>
             </a>
-            <a class="contact-item" href="mailto:empiresaks@gmail.com?subject=AKS%20Empire%20Enquiry">
+            <a class="contact-item" id="contactEmailItem" href="mailto:empiresaks@gmail.com?subject=AKS%20Empire%20Enquiry">
               <span class="contact-label">OFFICIAL EMAIL</span>
               <strong>empiresaks@gmail.com</strong>
             </a>
-            <div class="contact-item">
+            <div class="contact-item" id="contactOfficeItem">
               <span class="contact-label">BASE OFFICE</span>
               <strong>Govindgarh, Rewa (M.P.)</strong>
             </div>
@@ -549,7 +595,7 @@
 
       <div class="footer-col footer-portals-col">
         <h4>Venture Portals</h4>
-        <ul class="aks-footer-portal-grid">
+        <ul class="aks-footer-portal-grid" id="footerPortalsList">
           <li>
             <a class="aks-portal-card" href="https://aksempires.github.io/Solvia/" target="_blank" rel="noopener">
               <div class="aks-portal-top"><span class="aks-portal-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg></span><span class="aks-portal-name">SOLVIA</span></div>
@@ -591,7 +637,7 @@
 
       <div class="footer-col">
         <h4>Navigation</h4>
-        <ul>
+        <ul id="footerNavList">
           <li><a href="#top">Home</a></li>
           <li><a href="#about">About Us</a></li>
           <li><a href="#brands">Our Ventures</a></li>
@@ -633,7 +679,7 @@
   <!-- Firebase Compat SDK + Live Dynamic Sync -->
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=11"></script>
-  <script src="script.js?v=11" defer></script>
+  <script src="firebase-config.js?v=12"></script>
+  <script src="script.js?v=12" defer></script>
 </body>
 </html>
