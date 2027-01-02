@@ -1,0 +1,192 @@
+name: Run All Workflows & Report Pass/Fail
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Kaun se workflows ek saath run karne hain?'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - checkers-only
+          - speed-and-optimizers
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  run-and-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Trigger all workflows & wait for final Pass/Fail report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_MODE: ${{ inputs.mode || 'all' }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          REPO_FULL: ${{ github.repository }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, re, subprocess, time
+
+          wf_dir = ".github/workflows"
+          mode = os.environ.get("RUN_MODE", "all")
+          branch = os.environ.get("BRANCH_NAME", "main")
+          repo = os.environ["REPO_FULL"]
+
+          def fetch_dispatch_runs():
+              res = subprocess.run(
+                  ["gh", "api", f"repos/{repo}/actions/runs?event=workflow_dispatch&per_page=100"],
+                  capture_output=True,
+                  text=True
+              )
+              if res.returncode != 0:
+                  return []
+              try:
+                  return json.loads(res.stdout).get("workflow_runs", [])
+              except Exception:
+                  return []
+
+          if not os.path.isdir(wf_dir):
+              print("No .github/workflows directory found.")
+              raise SystemExit(0)
+
+          # Record highest existing run ID before triggering anything
+          existing = fetch_dispatch_runs()
+          baseline_id = max((r.get("id", 0) for r in existing), default=0)
+
+          triggered = []
+          skipped = []
+          trigger_failed = []
+
+          for fname in sorted(os.listdir(wf_dir)):
+              low = fname.lower()
+              if not low.endswith((".yml", ".yaml")):
+                  continue
+              if low.startswith("run-all"):
+                  continue
+
+              path = os.path.join(wf_dir, fname)
+              text = open(path, "r", encoding="utf-8", errors="ignore").read()
+
+              if not re.search(r"^\s*workflow_dispatch\b", text, re.M):
+                  skipped.append((fname, "Missing workflow_dispatch trigger"))
+                  continue
+
+              is_checker = low.startswith("check-") or low in {
+                  "repo-size-report.yml", "uptime-check.yml", "full-health-check.yml"
+              }
+              if mode == "checkers-only" and not is_checker:
+                  skipped.append((fname, "Skipped by mode (checkers-only)"))
+                  continue
+              if mode == "speed-and-optimizers" and is_checker:
+                  skipped.append((fname, "Skipped by mode (speed-and-optimizers)"))
+                  continue
+
+              res = subprocess.run(
+                  ["gh", "workflow", "run", fname, "--ref", branch],
+                  capture_output=True,
+                  text=True
+              )
+              if res.returncode == 0:
+                  triggered.append(fname)
+                  print(f"[TRIGGERED] {fname}")
+              else:
+                  raw = (res.stderr or res.stdout).strip()
+                  err = raw.splitlines()[-1] if raw else "Unknown error"
+                  trigger_failed.append((fname, err))
+                  print(f"[TRIGGER FAILED] {fname} -> {err}")
+              time.sleep(1.2)
+
+          # Poll until all triggered workflows finish (max ~15 mins)
+          results = {}
+          if triggered:
+              print(f"\nWaiting for {len(triggered)} workflow(s) to finish...")
+              start_ts = time.time()
+              max_wait_sec = 15 * 60
+
+              while time.time() - start_ts < max_wait_sec:
+                  time.sleep(10)
+                  runs = fetch_dispatch_runs()
+                  for r in runs:
+                      if r.get("id", 0) <= baseline_id:
+                          continue
+                      rpath = r.get("path", "")
+                      for fname in triggered:
+                          if rpath.endswith("/" + fname) or rpath == fname:
+                              # Keep the latest run for this workflow
+                              prev = results.get(fname)
+                              if not prev or r["id"] >= prev["id"]:
+                                  results[fname] = r
+
+                  all_found = len(results) == len(triggered)
+                  all_done = all_found and all(
+                      results[f].get("status") == "completed" for f in triggered
+                  )
+                  done_count = sum(1 for r in results.values() if r.get("status") == "completed")
+                  print(f"Progress: {done_count}/{len(triggered)} completed...")
+                  if all_done:
+                      break
+                  # If after 90s some never showed up, stop waiting only once all found ones finish
+                  if (time.time() - start_ts) > 90 and results and all(
+                      r.get("status") == "completed" for r in results.values()
+                  ):
+                      break
+
+          passed = []
+          failed = []
+          pending = []
+
+          for fname in triggered:
+              r = results.get(fname)
+              if not r:
+                  pending.append((fname, "Not detected / still queued", ""))
+              elif r.get("status") != "completed":
+                  pending.append((fname, f"Timed out ({r.get('status')})", r.get("html_url", "")))
+              else:
+                  conc = r.get("conclusion") or "unknown"
+                  url = r.get("html_url", "")
+                  if conc in ("success", "skipped", "neutral"):
+                      passed.append((fname, conc, url))
+                  else:
+                      failed.append((fname, conc, url))
+
+          # Build single consolidated Pass/Fail Dashboard in Summary
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as s:
+                  s.write(f"## All Workflows Pass/Fail Dashboard (Mode: `{mode}`)\n\n")
+                  s.write(f"- **Pass:** {len(passed)}\n")
+                  s.write(f"- **Fail:** {len(failed) + len(trigger_failed)}\n")
+                  s.write(f"- **Pending / Timeout:** {len(pending)}\n")
+                  s.write(f"- **Skipped:** {len(skipped)}\n\n")
+
+                  s.write("| Workflow | Status | Report Link |\n")
+                  s.write("|---|---|---|\n")
+                  for fname, conc, url in failed:
+                      link = f"[View Error]({url})" if url else "-"
+                      s.write(f"| `{fname}` | FAIL (`{conc}`) | {link} |\n")
+                  for fname, err in trigger_failed:
+                      s.write(f"| `{fname}` | TRIGGER FAIL | `{err}` |\n")
+                  for fname, note, url in pending:
+                      link = f"[Check Run]({url})" if url else "-"
+                      s.write(f"| `{fname}` | PENDING ({note}) | {link} |\n")
+                  for fname, conc, url in passed:
+                      link = f"[View Run]({url})" if url else "-"
+                      s.write(f"| `{fname}` | PASS (`{conc}`) | {link} |\n")
+
+                  if skipped:
+                      s.write("\n### Skipped Workflows\n")
+                      for fname, reason in skipped:
+                          s.write(f"- `{fname}` — {reason}\n")
+
+          print(f"\nFINAL SUMMARY -> PASS: {len(passed)} | FAIL: {len(failed) + len(trigger_failed)} | PENDING: {len(pending)} | SKIPPED: {len(skipped)}")
+          if failed or trigger_failed or pending:
+              raise SystemExit(1)
+          EOF
