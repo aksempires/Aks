@@ -4,189 +4,269 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Kaun se workflows ek saath run karne hain?'
+        description: 'Kaunse workflows chalane hain?'
         required: true
         default: 'all'
         type: choice
         options:
           - all
-          - checkers-only
-          - speed-and-optimizers
+          - checks-only
 
 permissions:
-  contents: read
   actions: write
+  contents: read
 
 jobs:
   run-and-report:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - name: Trigger all workflows & wait for final Pass/Fail report
+      - name: Run workflows (strictly skipping unzip) & generate report
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref_name }}
+          SELF_REF: ${{ github.workflow_ref }}
           RUN_MODE: ${{ inputs.mode || 'all' }}
-          BRANCH_NAME: ${{ github.ref_name }}
-          REPO_FULL: ${{ github.repository }}
         run: |
-          python3 - <<'EOF'
-          import json, os, re, subprocess, time
+          node << 'EOF'
+          const fs = require('fs');
 
-          wf_dir = ".github/workflows"
-          mode = os.environ.get("RUN_MODE", "all")
-          branch = os.environ.get("BRANCH_NAME", "main")
-          repo = os.environ["REPO_FULL"]
+          const TOKEN = process.env.GH_TOKEN;
+          const REPO = process.env.REPO;
+          const REF = process.env.REF;
+          const RUN_MODE = process.env.RUN_MODE || 'all';
+          const SUMMARY_FILE = process.env.GITHUB_STEP_SUMMARY;
+          const SELF_PATH = (process.env.SELF_REF || '')
+            .split('@')[0]
+            .replace(`${REPO}/`, '');
 
-          def fetch_dispatch_runs():
-              res = subprocess.run(
-                  ["gh", "api", f"repos/{repo}/actions/runs?event=workflow_dispatch&per_page=100"],
-                  capture_output=True,
-                  text=True
-              )
-              if res.returncode != 0:
-                  return []
-              try:
-                  return json.loads(res.stdout).get("workflow_runs", [])
-              except Exception:
-                  return []
+          // Strict Safety Lock: inme se koi bhi word filename ya title mein ho to kabhi run nahi hoga
+          const BLOCKED_KEYWORDS = [
+            'unzip',
+            'extract',
+            'अनजिप',
+            'clean-root',
+            'wipe',
+            'reset'
+          ];
 
-          if not os.path.isdir(wf_dir):
-              print("No .github/workflows directory found.")
-              raise SystemExit(0)
+          const headers = {
+            'Authorization': `Bearer ${TOKEN}`,
+            'Accept': 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28',
+            'User-Agent': 'run-all-workflows-safe'
+          };
 
-          # Record highest existing run ID before triggering anything
-          existing = fetch_dispatch_runs()
-          baseline_id = max((r.get("id", 0) for r in existing), default=0)
+          async function ghFetch(url, options = {}) {
+            const res = await fetch(`https://api.github.com${url}`, {
+              ...options,
+              headers: { ...headers, ...(options.headers || {}) }
+            });
+            const text = await res.text();
+            let data = null;
+            try { data = text ? JSON.parse(text) : null; } catch {}
+            return { status: res.status, ok: res.ok, data };
+          }
 
-          triggered = []
-          skipped = []
-          trigger_failed = []
+          function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+          }
 
-          for fname in sorted(os.listdir(wf_dir)):
-              low = fname.lower()
-              if not low.endswith((".yml", ".yaml")):
-                  continue
-              if low.startswith("run-all"):
-                  continue
+          function isStrictlyBlocked(fileName, wfName) {
+            const f = (fileName || '').toLowerCase();
+            const n = (wfName || '').toLowerCase();
+            return BLOCKED_KEYWORDS.some(k => f.includes(k) || n.includes(k));
+          }
 
-              path = os.path.join(wf_dir, fname)
-              text = open(path, "r", encoding="utf-8", errors="ignore").read()
+          async function main() {
+            const wfRes = await ghFetch(`/repos/${REPO}/actions/workflows?per_page=100`);
+            if (!wfRes.ok) {
+              console.error('Workflows load nahi hue:', wfRes.status, wfRes.data);
+              process.exit(1);
+            }
 
-              if not re.search(r"^\s*workflow_dispatch\b", text, re.M):
-                  skipped.append((fname, "Missing workflow_dispatch trigger"))
-                  continue
+            const allWorkflows = wfRes.data.workflows || [];
+            const activeJobs = [];
+            const skipped = [];
 
-              is_checker = low.startswith("check-") or low in {
-                  "repo-size-report.yml", "uptime-check.yml", "full-health-check.yml"
+            for (const wf of allWorkflows) {
+              if (wf.state !== 'active') continue;
+              if (!wf.path || !wf.path.startsWith('.github/workflows/')) continue;
+
+              const fileName = wf.path.split('/').pop();
+
+              // 1. Khud run-all ko skip karein
+              if (wf.path === SELF_PATH || fileName.toLowerCase().includes('run-all')) {
+                continue;
               }
-              if mode == "checkers-only" and not is_checker:
-                  skipped.append((fname, "Skipped by mode (checkers-only)"))
-                  continue
-              if mode == "speed-and-optimizers" and is_checker:
-                  skipped.append((fname, "Skipped by mode (speed-and-optimizers)"))
-                  continue
 
-              res = subprocess.run(
-                  ["gh", "workflow", "run", fname, "--ref", branch],
-                  capture_output=True,
-                  text=True
-              )
-              if res.returncode == 0:
-                  triggered.append(fname)
-                  print(f"[TRIGGERED] {fname}")
-              else:
-                  raw = (res.stderr or res.stdout).strip()
-                  err = raw.splitlines()[-1] if raw else "Unknown error"
-                  trigger_failed.append((fname, err))
-                  print(f"[TRIGGER FAILED] {fname} -> {err}")
-              time.sleep(1.2)
+              // 2. Unzip / Extract workflows par strict safety lock
+              if (isStrictlyBlocked(fileName, wf.name)) {
+                skipped.push({
+                  file: fileName,
+                  status: 'SKIPPED (Safety Lock)',
+                  link: '-'
+                });
+                continue;
+              }
 
-          # Poll until all triggered workflows finish (max ~15 mins)
-          results = {}
-          if triggered:
-              print(f"\nWaiting for {len(triggered)} workflow(s) to finish...")
-              start_ts = time.time()
-              max_wait_sec = 15 * 60
+              // 3. Mode filter (checks-only mode mein sirf check-* chalenge)
+              if (RUN_MODE === 'checks-only' && !fileName.toLowerCase().startsWith('check-')) {
+                skipped.push({
+                  file: fileName,
+                  status: 'SKIPPED (checks-only)',
+                  link: '-'
+                });
+                continue;
+              }
 
-              while time.time() - start_ts < max_wait_sec:
-                  time.sleep(10)
-                  runs = fetch_dispatch_runs()
-                  for r in runs:
-                      if r.get("id", 0) <= baseline_id:
-                          continue
-                      rpath = r.get("path", "")
-                      for fname in triggered:
-                          if rpath.endswith("/" + fname) or rpath == fname:
-                              # Keep the latest run for this workflow
-                              prev = results.get(fname)
-                              if not prev or r["id"] >= prev["id"]:
-                                  results[fname] = r
+              // Pichla latest run ID note karein taaki naya run exact track ho
+              const prevRes = await ghFetch(`/repos/${REPO}/actions/workflows/${wf.id}/runs?per_page=1`);
+              const lastRunId = prevRes.ok && prevRes.data?.workflow_runs?.length
+                ? prevRes.data.workflow_runs[0].id
+                : 0;
 
-                  all_found = len(results) == len(triggered)
-                  all_done = all_found and all(
-                      results[f].get("status") == "completed" for f in triggered
-                  )
-                  done_count = sum(1 for r in results.values() if r.get("status") == "completed")
-                  print(f"Progress: {done_count}/{len(triggered)} completed...")
-                  if all_done:
-                      break
-                  # If after 90s some never showed up, stop waiting only once all found ones finish
-                  if (time.time() - start_ts) > 90 and results and all(
-                      r.get("status") == "completed" for r in results.values()
-                  ):
-                      break
+              // Workflow dispatch karein
+              const dispRes = await ghFetch(`/repos/${REPO}/actions/workflows/${wf.id}/dispatches`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ref: REF })
+              });
 
-          passed = []
-          failed = []
-          pending = []
+              if (dispRes.status === 204) {
+                activeJobs.push({
+                  id: wf.id,
+                  file: fileName,
+                  lastRunId,
+                  runId: null,
+                  done: false,
+                  conclusion: null,
+                  url: null
+                });
+              } else if (dispRes.status === 422) {
+                skipped.push({
+                  file: fileName,
+                  status: 'SKIPPED (No workflow_dispatch)',
+                  link: '-'
+                });
+              } else {
+                activeJobs.push({
+                  id: wf.id,
+                  file: fileName,
+                  lastRunId,
+                  runId: null,
+                  done: true,
+                  conclusion: `dispatch_error_${dispRes.status}`,
+                  url: null
+                });
+              }
 
-          for fname in triggered:
-              r = results.get(fname)
-              if not r:
-                  pending.append((fname, "Not detected / still queued", ""))
-              elif r.get("status") != "completed":
-                  pending.append((fname, f"Timed out ({r.get('status')})", r.get("html_url", "")))
-              else:
-                  conc = r.get("conclusion") or "unknown"
-                  url = r.get("html_url", "")
-                  if conc in ("success", "skipped", "neutral"):
-                      passed.append((fname, conc, url))
-                  else:
-                      failed.append((fname, conc, url))
+              await sleep(300);
+            }
 
-          # Build single consolidated Pass/Fail Dashboard in Summary
-          summary = os.environ.get("GITHUB_STEP_SUMMARY")
-          if summary:
-              with open(summary, "a", encoding="utf-8") as s:
-                  s.write(f"## All Workflows Pass/Fail Dashboard (Mode: `{mode}`)\n\n")
-                  s.write(f"- **Pass:** {len(passed)}\n")
-                  s.write(f"- **Fail:** {len(failed) + len(trigger_failed)}\n")
-                  s.write(f"- **Pending / Timeout:** {len(pending)}\n")
-                  s.write(f"- **Skipped:** {len(skipped)}\n\n")
+            // Sabhi workflows ke finish hone ka wait karein (max 8 minute)
+            const deadline = Date.now() + 8 * 60 * 1000;
+            await sleep(5000);
 
-                  s.write("| Workflow | Status | Report Link |\n")
-                  s.write("|---|---|---|\n")
-                  for fname, conc, url in failed:
-                      link = f"[View Error]({url})" if url else "-"
-                      s.write(f"| `{fname}` | FAIL (`{conc}`) | {link} |\n")
-                  for fname, err in trigger_failed:
-                      s.write(f"| `{fname}` | TRIGGER FAIL | `{err}` |\n")
-                  for fname, note, url in pending:
-                      link = f"[Check Run]({url})" if url else "-"
-                      s.write(f"| `{fname}` | PENDING ({note}) | {link} |\n")
-                  for fname, conc, url in passed:
-                      link = f"[View Run]({url})" if url else "-"
-                      s.write(f"| `{fname}` | PASS (`{conc}`) | {link} |\n")
+            while (Date.now() < deadline && activeJobs.some(j => !j.done)) {
+              for (const job of activeJobs) {
+                if (job.done) continue;
 
-                  if skipped:
-                      s.write("\n### Skipped Workflows\n")
-                      for fname, reason in skipped:
-                          s.write(f"- `{fname}` — {reason}\n")
+                if (!job.runId) {
+                  const runsRes = await ghFetch(
+                    `/repos/${REPO}/actions/workflows/${job.id}/runs?event=workflow_dispatch&per_page=5`
+                  );
+                  if (runsRes.ok && runsRes.data?.workflow_runs) {
+                    const found = runsRes.data.workflow_runs.find(r => r.id > job.lastRunId);
+                    if (found) {
+                      job.runId = found.id;
+                      job.url = found.html_url;
+                      if (found.status === 'completed') {
+                        job.done = true;
+                        job.conclusion = found.conclusion;
+                      }
+                    }
+                  }
+                } else {
+                  const runRes = await ghFetch(`/repos/${REPO}/actions/runs/${job.runId}`);
+                  if (runRes.ok && runRes.data) {
+                    job.url = runRes.data.html_url || job.url;
+                    if (runRes.data.status === 'completed') {
+                      job.done = true;
+                      job.conclusion = runRes.data.conclusion;
+                    }
+                  }
+                }
+              }
 
-          print(f"\nFINAL SUMMARY -> PASS: {len(passed)} | FAIL: {len(failed) + len(trigger_failed)} | PENDING: {len(pending)} | SKIPPED: {len(skipped)}")
-          if failed or trigger_failed or pending:
-              raise SystemExit(1)
+              if (activeJobs.some(j => !j.done)) {
+                await sleep(8000);
+              }
+            }
+
+            // Dashboard table taiyaar karein
+            const failedRows = [];
+            const pendingRows = [];
+            const passedRows = [];
+
+            for (const job of activeJobs) {
+              if (!job.done) {
+                pendingRows.push({
+                  file: job.file,
+                  status: 'PENDING / TIMEOUT',
+                  link: job.url ? `[View Run](${job.url})` : '-'
+                });
+              } else if (job.conclusion === 'success') {
+                passedRows.push({
+                  file: job.file,
+                  status: 'PASS (success)',
+                  link: job.url ? `[View Run](${job.url})` : '-'
+                });
+              } else {
+                failedRows.push({
+                  file: job.file,
+                  status: `FAIL (${job.conclusion || 'failure'})`,
+                  link: job.url ? `[View Error](${job.url})` : '-'
+                });
+              }
+            }
+
+            failedRows.sort((a, b) => a.file.localeCompare(b.file));
+            pendingRows.sort((a, b) => a.file.localeCompare(b.file));
+            passedRows.sort((a, b) => a.file.localeCompare(b.file));
+            skipped.sort((a, b) => a.file.localeCompare(b.file));
+
+            const allRows = [...failedRows, ...pendingRows, ...passedRows, ...skipped];
+
+            const lines = [
+              `## All Workflows Pass/Fail Dashboard (Mode: \`${RUN_MODE}\`)`,
+              '',
+              `- **Pass:** ${passedRows.length}`,
+              `- **Fail:** ${failedRows.length}`,
+              `- **Pending / Timeout:** ${pendingRows.length}`,
+              `- **Skipped:** ${skipped.length}`,
+              '',
+              '| Workflow | Status | Report Link |',
+              '| :--- | :--- | :--- |',
+              ...allRows.map(r => `| \`${r.file}\` | ${r.status} | ${r.link} |`),
+              ''
+            ];
+
+            const markdown = lines.join('\n');
+            console.log(markdown);
+            if (SUMMARY_FILE) {
+              fs.appendFileSync(SUMMARY_FILE, markdown);
+            }
+
+            if (failedRows.length > 0 || pendingRows.length > 0) {
+              process.exit(1);
+            }
+          }
+
+          main().catch(err => {
+            console.error(err);
+            process.exit(1);
+          });
           EOF
