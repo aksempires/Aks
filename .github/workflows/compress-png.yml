@@ -1,55 +1,51 @@
 name: Auto Compress PNG
 
 on:
-  push:
-    branches:
-      - main
-      - master
-    paths:
-      - '**.png'
-      - '**.PNG'
-      - '.github/workflows/compress-png.yml'
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: git-write-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   compress:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       - name: Install pngquant
-        run: sudo apt-get update && sudo apt-get install -y pngquant
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq pngquant
 
       - name: Compress PNG files
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || ! git rev-parse HEAD~1 >/dev/null 2>&1 || git diff --name-only HEAD~1 HEAD | grep -q "compress-png.yml"; then
-            echo "Compressing all PNG files..."
-            find . -type f -iname "*.png" -not -path "./.git/*" -print0 | while IFS= read -r -d '' file; do
-              pngquant --force --ext .png --quality=65-85 --skip-if-larger "$file" || true
-            done
-          else
-            echo "Compressing newly added or updated PNG files..."
-            git diff -z --name-only --diff-filter=AM HEAD~1 HEAD | while IFS= read -r -d '' file; do
-              if [[ "${file,,}" == *.png ]] && [ -f "$file" ]; then
-                pngquant --force --ext .png --quality=65-85 --skip-if-larger "$file" || true
-              fi
-            done
-          fi
+          find . -path './.git' -prune -o -type f -iname '*.png' -print0 | while IFS= read -r -d '' img; do
+            pngquant --force --ext .png --quality=65-85 --skip-if-larger "$img" || true
+          done
 
       - name: Commit compressed PNGs
         run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "Sabhi PNG files pehle se compressed hain."
+            exit 0
+          fi
+
           git config --local user.name "github-actions[bot]"
           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          if ! git diff --staged --quiet; then
-            git commit -m "Auto-compress PNG images [skip ci]"
-            git push
-          else
-            echo "No PNG files needed compression."
-          fi
+          git commit -m "Auto-compress PNG images [skip ci]"
+
+          for i in 1 2 3; do
+            if git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}"; then
+              echo "Push successful!"
+              exit 0
+            fi
+            echo "Push retry $i/3..."
+            sleep 3
+          done
+          exit 1
